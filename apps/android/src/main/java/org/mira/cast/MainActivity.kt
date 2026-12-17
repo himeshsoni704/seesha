@@ -15,6 +15,7 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         screen = WebView(this)
+        screen.keepScreenOn = true
         setContentView(screen)
         screen.settings.apply {
             javaScriptEnabled = true

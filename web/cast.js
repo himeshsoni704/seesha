@@ -54,6 +54,7 @@ function endCast(message = 'Stopped') {
   current = null;
   clearTimeout(s.timer);
   clearTimeout(s.lost);
+  clearInterval(s.heartbeat);
   s.stream?.getTracks().forEach(track => track.stop());
   s.pc.close();
   el('video').srcObject = null;
@@ -126,6 +127,11 @@ async function send(s) {
     statusText('Connecting…');
     await s.pc.setRemoteDescription(answer);
     await control('stop', '');
+    if (current !== s) return;
+    s.heartbeat = setInterval(async () => {
+      try { await control('health'); }
+      catch { if (current === s) endCast('Desktop service stopped'); }
+    }, 3000);
     return;
   }
 }

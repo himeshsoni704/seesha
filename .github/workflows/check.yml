@@ -18,7 +18,9 @@ jobs:
           source "$RUNNER_TEMP/venv/bin/activate"
           pip install playwright==1.56.0
           playwright install --with-deps --only-shell chromium
-          python tests/cast.py "$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++)if($i=="src"){print $(i+1);exit}}')"
+          host="$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++)if($i=="src"){print $(i+1);exit}}')"
+          python tests/cast.py "$host"
+          CHROME="$(command -v google-chrome)" python tests/cast.py "$host"
   android:
     runs-on: ubuntu-24.04
     steps:

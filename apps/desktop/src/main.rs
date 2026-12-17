@@ -79,6 +79,7 @@ fn serve(mut socket: TcpStream, local: bool, state: &Mutex<Exchange>) -> io::Res
         let (status, mime, out) = match (local, *method, *path) {
             (true, "GET", "/") => ("200 OK", "text/html", PAGE.to_owned()),
             (true, "GET", "/cast.js") => ("200 OK", "text/javascript", JS.to_owned()),
+            (true, "GET", "/health") if api => ("200 OK", "text/plain", String::new()),
             _ if api => {
                 match state
                     .lock()

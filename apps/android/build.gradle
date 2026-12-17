@@ -20,3 +20,13 @@ android {
     }
     sourceSets.main.assets.srcDirs = ['../../web']
 }
+
+def notices = tasks.register('collectNotices', Sync) {
+    from(rootProject.file('LICENSE'))
+    from(rootProject.file('docs')) {
+        include 'WebRTC-Samples-LICENSE.txt', 'Apache-2.0.txt', 'DEPENDENCIES.md'
+    }
+    into layout.buildDirectory.dir('generated/notices')
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/notices').get().asFile)
+tasks.named('preBuild').configure { dependsOn notices }
