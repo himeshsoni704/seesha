@@ -9,6 +9,11 @@
 - [ ] Verify real Linux and macOS desktop capture to physical Android hardware
 - [ ] Measure sustained performance, power, connection reliability and latency
 
+## Experimental follow-up
+
+- User reported working Ubuntu-to-Android LAN video with lag and low resolution. Performance measurements pending.
+- Added quality profiles, live stats, optional audio and a self-hosted browser gateway. Verify mobile data and forced relay paths on separate networks.
+
 ## Next milestone — verified LAN beta
 
 First reproduce the [device checklist](README.md#device-acceptance-checklist). Target a stable 720p30 session on a documented device pair. Record actual frame drops and latency before changing defaults. Investigate private address resolution on routers with multicast filtering, improve failure diagnostics and add QR pairing that keeps secrets out of URLs. Review the HTTP boundary, Android bridge and invitation lifecycle before promoting a release.

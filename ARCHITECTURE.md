@@ -1,11 +1,11 @@
 # Mira v0.1 architecture
 
-One desktop shares a single video track with one foreground Android receiver. No accounts, external servers, cameras, microphones or Android root permissions are involved.
+One desktop shares a video track and optional audio with one foreground receiver. No accounts, external servers, cameras, microphones or Android root permissions are involved.
 
 1. The Rust binary binds two IPv4 listeners. A random loopback port serves the embedded controls and a user-selected private interface on TCP 8787 serves encrypted SDP. The latter accepts only private peers. A bounded queue and four workers per listener limit resource use. Only loopback can publish offers, consume answers and clear state.
-2. The desktop page asks Chromium for display capture under a user gesture. The browser selects the OS capture path and supplies a video track. The sender requests up to 30 fps with an ideal 1280 × 720 size. H.264 is preferred via codec negotiation, with other browser codecs retained. No encoder, hardware acceleration or bitrate is guaranteed.
+2. The desktop page asks Chromium for display capture under a user gesture. The browser selects the OS capture path and supplies a video track. The sender requests up to 30 fps with an ideal 1280 × 720 size by default, with selectable profiles up to 1080p60. H.264 is preferred via codec negotiation, with other browser codecs retained. No encoder, hardware acceleration or bitrate is guaranteed.
 3. Android loads the same assets through a WebViewClient at a synthetic secure origin. No remote HTML or scripts are loaded. The native Kotlin bridge makes fixed-path HTTP requests to a literal private IPv4 address. The configurable host never becomes a WebView URL.
-4. Both clients use the same WebRTC and Web Crypto code in web/cast.js. The Rust crate owns only the lifetime and direction of signalling. Media travels directly via ICE, DTLS and SRTP. No media enters the Rust process. No STUN or TURN servers are configured.
+4. Both clients use the same WebRTC and Web Crypto code in web/cast.js. The Rust crate owns only the lifetime and direction of signalling. Media travels directly via ICE, DTLS and SRTP. No media enters the Rust process. LAN mode uses no STUN or TURN servers. See deploy/README.md for the separate authenticated gateway mode.
 
 ## Signalling version 1
 

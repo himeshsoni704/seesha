@@ -1,6 +1,6 @@
 # Security
 
-Mira is experimental. Test only on trusted private Wi-Fi with non-sensitive content. Do not forward TCP 8787, run a public proxy or use a public hotspot. Private addresses can include VPNs and routed subnets. Restrict the host firewall to the intended LAN. WebRTC may consider other interfaces.
+Mira is experimental. The following guidance covers LAN mode. For the optional HTTPS gateway, review the separate deployment trust model in deploy/README.md. Test only on trusted private Wi-Fi with non-sensitive content. Do not forward TCP 8787, run a public proxy or use a public hotspot. Private addresses can include VPNs and routed subnets. Restrict the host firewall to the intended LAN. WebRTC may consider other interfaces.
 
 The 128-bit code is a bearer credential. Share it privately and avoid showing it in recordings. Anyone who sees it during pairing can race the intended viewer. It never travels in the signalling request. There is no persistent identity or second confirmation. Stop the share and generate a fresh code if in doubt.
 

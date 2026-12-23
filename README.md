@@ -1,10 +1,18 @@
 # Mira
 
-**Cast a Linux or macOS screen to Android over trusted Wi-Fi.** This v0.1 development snapshot pairs one sender with one receiver. Video only. No account, cloud service or root required.
+**Cast a Linux or macOS screen to Android over trusted Wi-Fi.** This v0.1 development snapshot pairs one sender with one receiver. Optional audio where the browser supports it. No account, cloud service or root required.
 
 The Rust desktop program serves a local capture page. Chrome or Chromium captures and encodes the selected screen, window or tab. The Kotlin APK runs the receiver in Android System WebView. WebRTC negotiates video with H.264 preferred and fallback codecs enabled. Manual IP entry replaces discovery in this version.
 
 **Validation status** — The Linux release build, signed debug APK, Rust tests and a JVM round trip through the compiled Kotlin bridge have passed. [Linux CI](https://github.com/himeshsoni704/seesha/actions/runs/50107846085/job/154496571848) decoded synthetic 1280 × 720 VP8 video between two Chromium contexts and exercised wrong-code rejection and stop. That test substitutes an HTTP bridge for Android. Physical Android playback, macOS capture, hardware acceleration and Wi-Fi latency remain unverified. See [Actions](https://github.com/himeshsoni704/seesha/actions/workflows/check.yml) for current build results and debug APK artifacts.
+
+## Internet casting and quality
+
+For mobile data or different networks use the [self-hosted HTTPS setup](deploy/README.md). It uses desktop Chrome at /send and Android Chrome at /watch. The APK and the default Rust invocation remain LAN-only. Never forward 8787. No server is provisioned for you.
+
+For clearer desktop text choose **1080p at 30 fps**. For motion try **720p at 60 fps**. Start with 540p at 30 fps on a constrained network. These are requests. Check actual encoded resolution, frame rate, Mbps, RTT and the browser's quality limitation reason during motion. A static screen naturally produces fewer frames. If CPU limited, lower the frame rate. If bandwidth limited, lower the resolution. The receiver requests a 30 ms jitter buffer where supported. This can trade smoothness for delay on unstable networks.
+
+For sound use an updated receiver, enable audio before capture and share a Chrome tab with tab audio checked. Tap Enable sound on the receiver. Some platforms omit system audio. No microphone permission is used.
 
 ## Build and install
 
@@ -68,4 +76,4 @@ The browser test uses a synthetic display and needs a host with UDP-enabled WebR
 - [Android](apps/android) hosts the bundled [client](web) and restricts native networking.
 - [Architecture](ARCHITECTURE.md), [dependencies and credits](docs/DEPENDENCIES.md), [roadmap](ROADMAP.md) and [contributing](CONTRIBUTING.md) describe scope and next steps.
 
-Mira's original code is licensed under [GPL-3.0-only](LICENSE). No native capture backend, audio, remote input, clipboard, automatic reconnection, internet traversal service or relay is included.
+Mira's original code is licensed under [GPL-3.0-only](LICENSE). Native capture backends, remote input, clipboard, automatic reconnection and hosted infrastructure are future work.

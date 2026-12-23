@@ -37,3 +37,5 @@ The active upstream Rust, Kotlin, annotations, Chromium, Gradle, Playwright, sam
 | [Tauri](https://github.com/tauri-apps/tauri) | MIT or Apache-2.0 core. A native shell would need platform-specific capture and WebView support checks. |
 
 These comparisons are a selection record. Recheck actual licence files, build options, maintenance and notices before adopting any alternative.
+
+The optional gateway uses [Caddy](https://github.com/caddyserver/caddy) as an independently installed HTTPS reverse proxy (Apache-2.0 core, tested configuration with 2.10.2). No Caddy binary is distributed. Obtain current security updates from upstream. TURN and STUN operators are selected by the administrator.
