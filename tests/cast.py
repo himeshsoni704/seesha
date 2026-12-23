@@ -7,6 +7,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 ip = sys.argv[1]
+gateway = ip == "--gateway"
 process = subprocess.Popen(["target/release/mira-desktop", ip], stdout=subprocess.PIPE, text=True)
 
 
@@ -29,21 +30,26 @@ try:
                                           "--use-fake-device-for-media-stream",
                                           ])
         tx, rx = browser.new_page(), browser.new_page()
-        rx.add_init_script("""window.Mira = { exchange(host, data) {
-          const req = new XMLHttpRequest();
-          req.open(data ? 'POST' : 'GET', '/bridge/' + (data ? 'answer' : 'offer'), false);
-          req.send(data || null);
-          return req.status === 200 ? req.responseText : 'error';
-        }};""")
-        rx.route("**/bridge/*", forward)
+        if not gateway:
+            rx.add_init_script("""window.Mira = { exchange(host, data) {
+              const req = new XMLHttpRequest();
+              req.open(data ? 'POST' : 'GET', '/bridge/' + (data ? 'answer' : 'offer'), false);
+              req.send(data || null);
+              return req.status === 200 ? req.responseText : 'error';
+            }};""")
+            rx.route("**/bridge/*", forward)
         for page in (tx, rx):
             page.on("pageerror", lambda e: print("JS error", e))
-            page.goto(url)
+            page.goto(url.replace('/send', '/watch') if gateway and page == rx else url)
+        if gateway:
+            tx.select_option('#profile', '1080:60')
+            tx.check('#audio')
         tx.click("#start")
         try:
             tx.wait_for_selector("#secret", timeout=15000)
             code = tx.text_content("#secret")
-            rx.fill("#host", ip)
+            if not gateway:
+                rx.fill("#host", ip)
             rx.fill("#code", "0" * 32)
             rx.click("#start")
             rx.get_by_text("Pairing failed", exact=False).wait_for()
@@ -64,6 +70,8 @@ try:
                         report.frameWidth, report.frameHeight];
             }"""))
             assert tx.text_content("#status") == "Sharing screen"
+            tx.locator('#stats').filter(has_text='Mbps').wait_for(timeout=10000)
+            print(tx.text_content('#stats'))
             tx.click("#stop")
             assert tx.evaluate("current === null && !document.querySelector('#secret').textContent")
             rx.click("#stop")

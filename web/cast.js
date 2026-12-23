@@ -1,14 +1,28 @@
 'use strict';
 const el = id => document.getElementById(id);
-const receiver = !!window.Mira;
+const online = ['/send', '/watch'].includes(location.pathname);
+const receiver = !!window.Mira || location.pathname === '/watch';
+let iceServers = [];
 const statusText = text => { el('status').textContent = text; };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const bytes = text => new TextEncoder().encode(text);
 let current;
 
+if (online) {
+  el('start').disabled = true;
+  el('help').textContent = 'Open ' + location.origin + '/watch on your receiver and enter the code privately within two minutes.';
+  control('ice').then(data => {
+    iceServers = JSON.parse(data);
+    if (!Array.isArray(iceServers)) throw Error();
+    el('start').disabled = false;
+    if (!iceServers.length) statusText('No STUN or TURN configured. Internet connections may fail.');
+  }).catch(() => statusText('Check gateway ICE configuration.'));
+}
 if (receiver) {
+  el('options').hidden = true;
+  el('host').parentElement.hidden = online;
   el('title').textContent = 'Connect to a screen';
-  el('help').textContent = 'Start Mira on your desktop and join the same Wi-Fi network.';
+  el('help').textContent = online ? 'Enter the private code from the sender.' : 'Start Mira on your desktop and join the same Wi-Fi network.';
   el('fields').hidden = false;
   el('start').textContent = 'Connect';
 }
@@ -55,6 +69,11 @@ function endCast(message = 'Stopped') {
   clearTimeout(s.timer);
   clearTimeout(s.lost);
   clearInterval(s.heartbeat);
+  clearInterval(s.metrics);
+  el('stats').textContent = '';
+  el('sound').hidden = true;
+  el('video').muted = true;
+  el('options').hidden = receiver;
   s.stream?.getTracks().forEach(track => track.stop());
   s.pc.close();
   el('video').srcObject = null;
@@ -85,16 +104,53 @@ async function description(s) {
   throw Error('Network setup timed out. Check Wi-Fi and retry.');
 }
 
+el('sound').onclick = async () => {
+  const video = el('video');
+  video.muted = !video.muted;
+  try { await video.play(); }
+  catch { video.muted = true; }
+  el('sound').textContent = video.muted ? 'Enable sound' : 'Mute';
+};
+
+async function measure(s) {
+  const stats = await s.pc.getStats();
+  if (current !== s) return;
+  const reports = Array.from(stats.values());
+  const video = reports.find(r => r.kind === 'video' &&
+    r.type === (receiver ? 'inbound-rtp' : 'outbound-rtp'));
+  if (!video) return;
+  const pair = stats.get(reports.find(r => r.type === 'transport')?.selectedCandidatePairId);
+  const fields = [stats.get(video.codecId)?.mimeType?.split('/')[1]];
+  if (video.frameWidth) fields.push(video.frameWidth + '×' + video.frameHeight);
+  if (video.framesPerSecond != null) fields.push(video.framesPerSecond + ' fps');
+  const count = receiver ? video.bytesReceived : video.bytesSent;
+  const prev = s.previous;
+  if (prev?.id === video.id && video.timestamp > prev.time && count >= prev.count)
+    fields.push(((count - prev.count) * 0.008 / (video.timestamp - prev.time)).toFixed(1) + ' Mbps');
+  s.previous = {id: video.id, time: video.timestamp, count};
+  if (pair?.currentRoundTripTime != null) fields.push(Math.round(pair.currentRoundTripTime * 1000) + ' ms RTT');
+  if (pair && [pair.localCandidateId, pair.remoteCandidateId].some(id => stats.get(id)?.candidateType === 'relay')) fields.push('TURN');
+  if (video.qualityLimitationReason && video.qualityLimitationReason !== 'none') fields.push('Limited by ' + video.qualityLimitationReason);
+  el('stats').textContent = fields.filter(Boolean).join(' · ');
+}
+
 async function send(s) {
+  const [height, fps] = el('profile').value.split(':').map(Number);
+  const audio = el('audio').checked;
+  el('options').hidden = true;
   statusText('Choose what to share…');
   const stream = await navigator.mediaDevices.getDisplayMedia({
-    video: {width: {ideal: 1280}, height: {ideal: 720}, frameRate: {max: 30}}, audio: false
+    video: {width: {ideal: Math.round(height * 16 / 9)}, height: {ideal: height}, frameRate: {ideal: fps, max: fps}}, audio
   });
   if (current !== s) return stream.getTracks().forEach(t => t.stop());
   s.stream = stream;
   const [track] = stream.getVideoTracks();
   track.onended = () => { if (current === s) endCast(); };
   const transceiver = s.pc.addTransceiver(track, {direction: 'sendonly', streams: [stream]});
+  track.contentHint = fps > 30 ? 'motion' : 'detail';
+  for (const sound of stream.getAudioTracks()) {
+    s.pc.addTransceiver(sound, {direction: 'sendonly', streams: [stream]});
+  }
   // Adapted from webrtc/samples change-codecs. See docs/WebRTC-Samples-LICENSE.txt.
   if (transceiver.setCodecPreferences) {
     const {codecs} = RTCRtpSender.getCapabilities('video');
@@ -139,23 +195,34 @@ async function send(s) {
 async function receive(s) {
   const host = el('host').value.trim();
   const key = await importCode(el('code').value);
-  const exchange = answer => {
+  const exchange = async answer => {
+    if (online) return answer ? control('viewer/answer', answer) : control('viewer/offer');
     const result = window.Mira.exchange(host, answer);
     if (result === 'error') throw Error('Cannot reach invitation. Check address, Wi-Fi and expiry.');
     return result;
   };
   statusText('Checking invitation…');
-  const offer = await unseal(key, 'offer', exchange(''));
+  const offer = await unseal(key, 'offer', await exchange(''));
+  const stream = new MediaStream();
   s.pc.ontrack = event => {
     if (current !== s) return;
-    el('video').srcObject = new MediaStream([event.track]);
+    stream.addTrack(event.track);
+    if (event.track.kind === 'audio') {
+      el('sound').hidden = false;
+      el('sound').textContent = 'Enable sound';
+      return;
+    }
+    if ('jitterBufferTarget' in event.receiver) {
+      try { event.receiver.jitterBufferTarget = 30; } catch { /* Browser default */ }
+    }
+    el('video').srcObject = stream;
     el('video').hidden = false;
     document.body.classList.add('live');
   };
   await s.pc.setRemoteDescription(offer);
   const answer = await seal(key, 'answer', await description(s));
   if (current !== s) return;
-  exchange(answer);
+  await exchange(answer);
   el('code').value = '';
   statusText('Connecting…');
 }
@@ -165,7 +232,10 @@ el('start').onclick = async () => {
   if (!window.RTCPeerConnection || !crypto.subtle || (!receiver && !navigator.mediaDevices?.getDisplayMedia)) {
     return statusText('Update Chrome or Android System WebView to use Mira.');
   }
-  const s = current = {pc: new RTCPeerConnection({iceServers: []})};
+  let pc;
+  try { pc = new RTCPeerConnection({iceServers}); }
+  catch { return statusText('Invalid ICE server configuration'); }
+  const s = current = {pc};
   el('start').disabled = true;
   el('stop').disabled = false;
   s.timer = setTimeout(() => endCast('Connection timed out.'), receiver ? 30000 : 160000);
@@ -175,6 +245,8 @@ el('start').onclick = async () => {
     if (state === 'connected') {
       clearTimeout(s.timer);
       clearTimeout(s.lost);
+      clearInterval(s.metrics);
+      s.metrics = setInterval(() => measure(s).catch(() => {}), 1000);
       statusText(receiver ? 'Connected' : 'Sharing screen');
     } else if (state === 'disconnected') {
       statusText('Connection interrupted…');

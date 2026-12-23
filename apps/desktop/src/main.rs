@@ -76,16 +76,31 @@ fn serve(mut socket: TcpStream, local: bool, state: &Mutex<Exchange>) -> io::Res
         let Ok(body) = std::str::from_utf8(&buf[i + 4..i + 4 + len]) else {
             return Ok(());
         };
+        let gateway = local && std::env::args().nth(1).as_deref() == Some("--gateway");
         let (status, mime, out) = match (local, *method, *path) {
-            (true, "GET", "/") => ("200 OK", "text/html", PAGE.to_owned()),
+            (true, "GET", "/send" | "/watch") if gateway => {
+                ("200 OK", "text/html", PAGE.to_owned())
+            }
+            (true, "GET", "/ice") if gateway && api => (
+                "200 OK",
+                "application/json",
+                std::env::var("MIRA_ICE").unwrap_or_else(|_| "[]".into()),
+            ),
+            (true, "GET", "/") if !gateway => ("200 OK", "text/html", PAGE.to_owned()),
             (true, "GET", "/cast.js") => ("200 OK", "text/javascript", JS.to_owned()),
             (true, "GET", "/health") if api => ("200 OK", "text/plain", String::new()),
             _ if api => {
-                match state
-                    .lock()
-                    .unwrap()
-                    .request(local, method, path, body, Instant::now())
-                {
+                match state.lock().unwrap().request(
+                    local && !(gateway && path.starts_with("/viewer/")),
+                    method,
+                    if gateway {
+                        path.strip_prefix("/viewer").unwrap_or(path)
+                    } else {
+                        path
+                    },
+                    body,
+                    Instant::now(),
+                ) {
                     Some(out) => ("200 OK", "text/plain", out),
                     None => ("404 Not Found", "text/plain", String::new()),
                 }
@@ -117,6 +132,11 @@ fn listen(listener: TcpListener, local: bool, state: Arc<Mutex<Exchange>>) -> io
 }
 
 fn main() -> io::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--gateway") {
+        let listener = TcpListener::bind(("127.0.0.1", 8788))?;
+        println!("Open http://127.0.0.1:8788/send behind an authenticated HTTPS proxy");
+        return listen(listener, true, Arc::new(Mutex::new(Exchange::default())));
+    }
     let ip = std::env::args()
         .nth(1)
         .and_then(|v| v.parse::<Ipv4Addr>().ok())

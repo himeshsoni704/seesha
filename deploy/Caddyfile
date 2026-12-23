@@ -1,0 +1,23 @@
+{$MIRA_DOMAIN} {
+    basic_auth {
+        mira {$MIRA_HASH}
+    }
+    request_body {
+        max_size 64KB
+    }
+    header {
+        Cache-Control "no-store"
+        Referrer-Policy "no-referrer"
+        X-Content-Type-Options "nosniff"
+    }
+    @wrongOrigin {
+        header Origin *
+        not header Origin https://{$MIRA_DOMAIN}
+    }
+    respond @wrongOrigin 403
+    reverse_proxy 127.0.0.1:8788 {
+        header_up Host 127.0.0.1:8788
+        header_up -Origin
+        header_up -Authorization
+    }
+}
