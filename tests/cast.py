@@ -65,10 +65,14 @@ try:
                 raise AssertionError("No decoded video")
             print(rx.evaluate("""async () => {
                 const stats = await current.pc.getStats();
-                const report = [...stats.values()].find(r => r.type === 'inbound-rtp');
+                const report = [...stats.values()].find(r => r.type === 'inbound-rtp' && r.kind === 'video');
                 return [stats.get(report.codecId).mimeType, report.framesDecoded,
                         report.frameWidth, report.frameHeight];
             }"""))
+            if gateway:
+                rx.locator('#sound').click()
+                assert rx.evaluate("""async () => [...(await current.pc.getStats()).values()].some(
+                    r => r.type === 'inbound-rtp' && r.kind === 'audio' && r.bytesReceived > 0)""")
             assert tx.text_content("#status") == "Sharing screen"
             tx.locator('#stats').filter(has_text='Mbps').wait_for(timeout=10000)
             print(tx.text_content('#stats'))
