@@ -81,6 +81,8 @@ The browser test uses a synthetic display and needs a host with UDP-enabled WebR
 
 ## Device acceptance checklist
 
+For step-by-step commands, see [TESTING.md](TESTING.md).
+
 - Test Linux Wayland and X11, then macOS, against a real phone. Record OS, browser, phone and WebView versions, network and selected surface.
 - Reject an incorrect code, expire an invitation, then connect with a fresh code. Confirm only one viewer is accepted.
 - Play moving video for ten minutes. Inspect chrome://webrtc-internals for codec, frames encoded, resolution, frame rate, packet loss and round-trip time. Keep reports private. Film a millisecond clock on both displays together to estimate end-to-end latency.
