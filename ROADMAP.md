@@ -1,26 +1,45 @@
 # Roadmap
 
-## 0.1 development snapshot
+Status of the five-phase plan. A box is ticked only when the code exists and an automated test or CI build exercises it. Nothing here has been verified on a physical phone by CI.
 
-- [x] Rust control service with private IPv4 signalling and two-minute invitations
-- [x] Browser display picker, video-only WebRTC, H.264 preference and codec fallback
-- [x] Kotlin Android APK with foreground receiver, manual pairing, status and stop
-- [x] Automated authenticated exchange and synthetic video decoding in Chromium
-- [ ] Verify real Linux and macOS desktop capture to physical Android hardware
-- [ ] Measure sustained performance, power, connection reliability and latency
+## Phase 1 — Reliable LAN casting
 
-## Experimental follow-up
+- [x] Android APK builds and passes lint in CI
+- [x] Pairing, wrong-code rejection, audio and stop covered by browser tests
+- [x] Distinct error messages for address, reachability, invitation, capture and connection failures
+- [x] Live diagnostics (encode and decode time, loss, jitter buffer, drops, encoder) and CSV report
+- [x] Loopback benchmark (`tests/bench.py`)
+- [ ] Verify Linux to a physical Android phone at stable 720p30 and 1080p30
+- [ ] Verify audio on a physical phone
+- [ ] Record latency, battery and thermal results for a named device pair
 
-- User reported working Ubuntu-to-Android LAN video with lag and low resolution. Performance measurements pending.
-- Added quality profiles, live stats, optional audio and a self-hosted browser gateway. Verify mobile data and forced relay paths on separate networks.
+## Phase 2 — Native high-performance pipeline
 
-## Next milestone — verified LAN beta
+- [ ] Linux PipeWire portal capture
+- [ ] Windows Graphics Capture
+- [ ] macOS ScreenCaptureKit
+- [ ] Hardware encode and decode, low-copy frame handling
+- [ ] Latency and resource measurements against the browser pipeline
 
-First reproduce the [device checklist](README.md#device-acceptance-checklist). Target a stable 720p30 session on a documented device pair. Record actual frame drops and latency before changing defaults. Investigate private address resolution on routers with multicast filtering, improve failure diagnostics and add QR pairing that keeps secrets out of URLs. Review the HTTP boundary, Android bridge and invitation lifecycle before promoting a release.
+## Phase 3 — Full cross-platform support
 
-## Later work
+- [x] Desktop host builds and tests on Linux and Windows in CI (capture still uses the browser; Windows capture itself is untested). macOS is in the CI matrix
+- [ ] Android sender (MediaProjection with a native WebRTC library)
+- [ ] Native desktop receivers
+- [ ] LAN discovery and QR pairing that keeps the secret out of URLs
+- [ ] Android TV and iOS/iPadOS clients
 
-1. Add native PipeWire portal and ScreenCaptureKit backends behind the same signalling contract. Evaluate GStreamer and hardware codecs against browser measurements. Add audio where platform capture permissions allow it.
-2. Add discovery, persistent device identity, reconnect, adaptive controls and an Android MediaProjection sender.
-3. Design self-hosted coordination, authenticated STUN/TURN configuration and relay cost controls. Test direct and relayed networks separately.
-4. Extend clients to Windows, TV and standalone web receivers. Require explicit per-session permissions for remote input and clipboard sharing. Any ADB or root integration remains optional.
+## Phase 4 — Internet and remote interaction
+
+- [x] ICE with STUN and TURN through the self-hosted gateway
+- [x] Short-lived TURN credentials and a relay-only test against coturn
+- [ ] Verify between two real networks
+- [ ] Remote mouse and keyboard (needs a native host)
+- [ ] Clipboard, trusted devices, per-session permissions
+
+## Phase 5 — Advanced optimisation
+
+- [x] Deterministic adaptive bitrate, resolution and frame rate, unit tested
+- [ ] Tune the controller on real networks
+- [ ] Network and thermal prediction (needs recorded reports first)
+- [ ] Optional root integration, HDR, higher refresh rates, virtual display, multiple receivers

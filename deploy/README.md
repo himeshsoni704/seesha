@@ -40,6 +40,19 @@ Example structure using placeholder values (replace these with your provider's a
 ]
 ```
 
+### Your own TURN server with short-lived credentials
+
+Install coturn, edit [turnserver.conf](turnserver.conf), and open UDP and TCP 3478 plus UDP 49160–49200. Then give the gateway the same secret. It issues credentials valid for 12 hours, so the secret never reaches a browser and `MIRA_ICE` is ignored.
+
+```sh
+read -rs -p 'TURN secret: ' MIRA_TURN_SECRET
+export MIRA_TURN_SECRET
+export MIRA_TURN_URLS='stun:cast.example.org:3478,turn:cast.example.org:3478?transport=udp,turn:cast.example.org:3478?transport=tcp'
+./target/release/mira-desktop --gateway
+```
+
+To test the relay alone, open both pages with `#relay` at the end of the address. The stats line should show TURN.
+
 Keep the process running. Restart with renewed credentials and reload both pages when credentials expire. The gateway binds 127.0.0.1:8788. Local processes are trusted.
 
 ## 3. Protect the gateway

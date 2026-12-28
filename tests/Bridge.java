@@ -24,9 +24,9 @@ class Bridge {
             assert client.exchange(args[0], answer).isEmpty();
             assert control(base, "answer", null).equals(answer);
             control(base, "stop", "");
-            assert client.exchange(args[0], "").equals("error");
+            assert client.exchange(args[0], "").equals("error:invitation");
             for (String invalid : new String[]{"127.0.0.1", "192.168.1.256", "10.0.0.1:80", "example.com"})
-                assert client.exchange(invalid, "").equals("error");
+                assert client.exchange(invalid, "").equals("error:address");
             System.out.println("Kotlin bridge round trip passed");
         } finally {
             process.destroy();

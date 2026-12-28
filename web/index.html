@@ -33,6 +33,13 @@ body.live video{height:calc(100dvh - 116px)}
 <option value="720:60">720p · 60 fps — motion</option>
 <option value="1080:60">1080p · 60 fps — high bandwidth</option>
 </select></label>
+<label>Video codec<select id="codec">
+<option value="H264">H.264 — widest hardware support</option>
+<option value="VP8">VP8</option>
+<option value="VP9">VP9</option>
+<option value="AV1">AV1</option>
+</select></label>
+<label><input type="checkbox" id="adaptive" checked>Adapt quality to the network and CPU</label><br>
 <label><input type="checkbox" id="audio">Share audio when available</label>
 </div>
 <div id="fields" hidden>
@@ -47,6 +54,8 @@ body.live video{height:calc(100dvh - 116px)}
 <button id="stop" disabled>Stop</button>
 <p id="status" role="status">Ready</p>
 <div id="stats"></div>
+<button id="report" hidden>Save performance report</button>
 </main>
+<script src="quality.js"></script>
 <script src="cast.js"></script>
 </html>

@@ -3,3 +3,8 @@ name = "mira-protocol"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-only"
+
+[dependencies]
+base64 = "0.22"
+hmac = "0.12"
+sha1 = "0.10"

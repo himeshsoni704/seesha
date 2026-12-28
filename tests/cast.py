@@ -76,6 +76,10 @@ try:
             assert tx.text_content("#status") == "Sharing screen"
             tx.locator('#stats').filter(has_text='Mbps').wait_for(timeout=10000)
             print(tx.text_content('#stats'))
+            with tx.expect_download() as download:
+                tx.click('#report')
+            with open(download.value.path()) as report:
+                assert report.readline().startswith('seconds,codec,') and report.readline()
             tx.click("#stop")
             assert tx.evaluate("current === null && !document.querySelector('#secret').textContent")
             rx.click("#stop")

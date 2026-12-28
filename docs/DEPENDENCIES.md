@@ -6,11 +6,13 @@ Mira's original code uses GPL-3.0-only. Retain the upstream notices for adapted 
 
 | Source | Evidence and use |
 | --- | --- |
-| [Rust](https://github.com/rust-lang/rust) | MIT or Apache-2.0. Rust 1.85 used locally. Only the standard library and local workspace crate appear in the host. See the toolchain COPYRIGHT for third-party components when shipping native binaries. |
+| [Rust](https://github.com/rust-lang/rust) | MIT or Apache-2.0. Rust 1.85 used locally. The host uses the standard library, the local workspace crate and the TURN credential crates below. See the toolchain COPYRIGHT for third-party components when shipping native binaries. |
 | [Kotlin](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt) and [JetBrains annotations](https://github.com/JetBrains/java-annotations) | Apache-2.0. Kotlin JVM standard library 2.0.21 and annotations 13.0 enter the Android build. No third-party WebRTC AAR. |
 | [WebRTC samples](https://github.com/webrtc/samples/tree/6bd116932df29815b39ebcbba3415366a6202662/src/content) | BSD-3-Clause. Pulled, inspected getusermedia/getdisplaymedia and peerconnection/change-codecs, ran npm test. Adapted the codec preference pattern to sort sender capabilities in web/cast.js. See WebRTC-Samples-LICENSE.txt. |
 | [Chromium](https://github.com/chromium/chromium), [WebRTC](https://webrtc.googlesource.com/src/+/refs/heads/main/LICENSE) | BSD-style core licences with component-specific terms. Chromium and Android System WebView provide display capture on desktop, Web Crypto, RTCPeerConnection and codec implementations. System runtimes are installed separately. Inspected api/peer_connection_interface.h through the WebRTC mirror. |
 | [Android SDK](https://developer.android.com/studio/terms) | Required to build. The app calls framework Activity, WebView and HttpURLConnection APIs. No SDK tools redistributed. |
+
+The gateway generates TURN credentials with the RustCrypto [hmac](https://github.com/RustCrypto/MACs) and [sha1](https://github.com/RustCrypto/hashes) crates and [base64](https://github.com/marshallpierce/rust-base64), all MIT or Apache-2.0. Cargo.lock lists their transitive dependencies.
 
 ## Build and test tools
 

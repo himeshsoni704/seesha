@@ -14,6 +14,21 @@ For clearer desktop text choose **1080p at 30 fps**. For motion try **720p at 60
 
 For sound use an updated receiver, enable audio before capture and share a Chrome tab with tab audio checked. Tap Enable sound on the receiver. Some platforms omit system audio. No microphone permission is used.
 
+## Diagnostics and benchmarking
+
+The status line under the video shows codec, resolution, frame rate, bitrate, RTT, loss, encode or decode time, jitter buffer delay, drops and the encoder where the browser reports it. On the sender, or a browser receiver, **Save performance report** downloads one row per second as CSV.
+
+**Adapt quality** lowers bitrate, then resolution, then frame rate after three bad seconds (loss above 5%, a large RTT rise, or an overloaded encoder) and steps back up after a calm period. Turn it off when comparing codecs.
+
+If video lags, compare **H.264** and **VP8**. Chrome often encodes H.264 in software on Linux. To compare them on your desktop's CPU:
+
+```sh
+cargo build --release --locked
+python tests/bench.py --seconds 30 --out bench.csv
+```
+
+This runs both ends on one machine. It does not measure your phone, Wi-Fi or end-to-end latency.
+
 ## Build and install
 
 Use Rust 1.85 or newer with Cargo, Chrome or Chromium, JDK 17 or 21, Android SDK command-line tools, and Android 8+ with current System WebView. Set ANDROID_HOME to the SDK location. Make sure sdkmanager and adb are on PATH. The Gradle wrapper downloads Gradle 8.10.2.
@@ -54,6 +69,7 @@ cargo fmt --all --check
 cargo test --workspace --locked
 ./gradlew :apps:android:lintDebug
 tests/bridge.sh 192.168.1.20
+node --test tests/quality.test.js
 python3 -m venv .venv
 . .venv/bin/activate
 pip install playwright==1.56.0

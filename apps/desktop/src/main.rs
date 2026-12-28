@@ -1,14 +1,28 @@
-use mira_protocol::{lan, Exchange};
+use mira_protocol::{lan, turn, Exchange};
 use std::{
     io::{self, Read, Write},
     net::{Ipv4Addr, TcpListener, TcpStream},
     sync::{mpsc::sync_channel, Arc, Mutex},
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 const PAGE: &str = include_str!("../../../web/index.html");
 const JS: &str = include_str!("../../../web/cast.js");
+const QUALITY: &str = include_str!("../../../web/quality.js");
+
+/// Short-lived TURN credentials when a shared secret is configured, else static JSON.
+fn ice() -> String {
+    let var = |name| std::env::var(name).ok().filter(|v: &String| !v.is_empty());
+    if let (Some(secret), Some(urls)) = (var("MIRA_TURN_SECRET"), var("MIRA_TURN_URLS")) {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let expires = now + 12 * 3600;
+        return turn::ice_json(&secret, &urls, expires).unwrap_or_else(|| "[]".into());
+    }
+    var("MIRA_ICE").unwrap_or_else(|| "[]".into())
+}
 
 fn serve(mut socket: TcpStream, local: bool, state: &Mutex<Exchange>) -> io::Result<()> {
     let start = Instant::now();
@@ -81,13 +95,10 @@ fn serve(mut socket: TcpStream, local: bool, state: &Mutex<Exchange>) -> io::Res
             (true, "GET", "/send" | "/watch") if gateway => {
                 ("200 OK", "text/html", PAGE.to_owned())
             }
-            (true, "GET", "/ice") if gateway && api => (
-                "200 OK",
-                "application/json",
-                std::env::var("MIRA_ICE").unwrap_or_else(|_| "[]".into()),
-            ),
+            (true, "GET", "/ice") if gateway && api => ("200 OK", "application/json", ice()),
             (true, "GET", "/") if !gateway => ("200 OK", "text/html", PAGE.to_owned()),
             (true, "GET", "/cast.js") => ("200 OK", "text/javascript", JS.to_owned()),
+            (true, "GET", "/quality.js") => ("200 OK", "text/javascript", QUALITY.to_owned()),
             (true, "GET", "/health") if api => ("200 OK", "text/plain", String::new()),
             _ if api => {
                 match state.lock().unwrap().request(
