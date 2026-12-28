@@ -30,6 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - run: ./gradlew :apps:android:assembleDebug :apps:android:lintDebug
       - run: |
           cargo build --release --locked
