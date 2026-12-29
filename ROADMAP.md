@@ -1,6 +1,6 @@
 # Roadmap
 
-Status of the five-phase plan. A box is ticked only when the code exists and an automated test or CI build exercises it. Nothing here has been verified on a physical phone by CI.
+Prior art and the suggested order of work are in [docs/STUDY.md](docs/STUDY.md). Status of the five-phase plan. A box is ticked only when the code exists and an automated test or CI build exercises it. Nothing here has been verified on a physical phone by CI.
 
 ## Phase 1 — Reliable LAN casting
 
