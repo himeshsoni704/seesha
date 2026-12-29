@@ -26,7 +26,9 @@ Status of the five-phase plan. A box is ticked only when the code exists and an 
 - [x] Desktop host builds and tests on Linux and Windows in CI (capture still uses the browser; Windows capture itself is untested). macOS is in the CI matrix
 - [ ] Android sender (MediaProjection with a native WebRTC library)
 - [ ] Native desktop receivers
-- [ ] LAN discovery and QR pairing that keeps the secret out of URLs
+- [x] LAN discovery (not yet tried from a physical phone)
+- [x] Several viewers with separate quality settings, reconnect and text sharing (browser tested)
+- [ ] QR pairing that keeps the secret out of URLs
 - [ ] Android TV and iOS/iPadOS clients
 
 ## Phase 4 — Internet and remote interaction
@@ -41,5 +43,8 @@ Status of the five-phase plan. A box is ticked only when the code exists and an 
 
 - [x] Deterministic adaptive bitrate, resolution and frame rate, unit tested
 - [ ] Tune the controller on real networks
-- [ ] Network and thermal prediction (needs recorded reports first)
-- [ ] Optional root integration, HDR, higher refresh rates, virtual display, multiple receivers
+- [x] Transformer network prediction trained on simulated traces, parity tested in JavaScript
+- [ ] Show that it helps on recorded real traces (on simulated ones it only matches a simple trend rule)
+- [x] Content-aware encoder priorities (static, text, motion) and viewer-chosen modes
+- [ ] Region-based encoding and thermal prediction (need a native pipeline)
+- [ ] Optional root integration, HDR, higher refresh rates, virtual display

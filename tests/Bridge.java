@@ -18,6 +18,9 @@ class Bridge {
         try {
             String base = process.inputReader().readLine().split(" ")[1];
             var client = new Signaling();
+            var found = client.discover();
+            assert found.startsWith(args[0] + " pin ") : "discovery: " + found;
+            assert client.mode(args[0]).equals("pin");
             String offer = "A".repeat(2048), answer = "B".repeat(2048);
             control(base, "offer", offer);
             assert client.exchange(args[0], "").equals(offer);

@@ -17,14 +17,17 @@ body.live main{padding:0 12px;max-width:none}body.live header,body.live h1,body.
 body.live #status{display:inline;margin-left:12px}
 select{display:block;width:100%;background:#151f2e;color:white;border:1px solid #435166;border-radius:10px;padding:12px;font:inherit;margin:6px 0 14px}
 input[type=checkbox]{display:inline;width:auto;margin-right:8px}
+.warn{color:#ffcc66}#found button{display:block;width:100%;margin:8px 0;text-align:left}
 #stats{font:14px/1.5 monospace;color:#b1c3d7}
-body.live video{height:calc(100dvh - 116px)}
+body.live video{height:calc(100dvh - 240px)}
+body.live #share label{margin:6px 0 0}body.live #share input{margin:4px 0;padding:8px}
 </style>
 <main>
 <header><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 12V6h26v20H19M3 17a10 10 0 0 1 10 10M3 23a4 4 0 0 1 4 4"/></svg>Mira</header>
 <h1 id="title">Share your screen</h1>
 <section id="entry">
 <p id="help">Choose a screen, window or tab. Enter the code on your Android device within two minutes. Keep the code private.</p>
+<p id="openwarn" class="warn" hidden>Test mode without a code. Anyone on this Wi-Fi can connect and see what you share.</p>
 <div id="options">
 <label>Capture quality<select id="profile">
 <option value="720:30">720p · 30 fps — balanced</option>
@@ -39,12 +42,38 @@ body.live video{height:calc(100dvh - 116px)}
 <option value="VP9">VP9</option>
 <option value="AV1">AV1</option>
 </select></label>
-<label><input type="checkbox" id="adaptive" checked>Adapt quality to the network and CPU</label><br>
-<label><input type="checkbox" id="audio">Share audio when available</label>
+<label>Optimise for<select id="optimise">
+<option value="auto">Automatic — follows what is on screen</option>
+<option value="balanced">Balanced</option>
+<option value="readable">Readable text</option>
+<option value="smooth">Smooth motion</option>
+<option value="latency">Lowest latency</option>
+</select></label>
+<label>Adaptation<select id="adaptive">
+<option value="rules">Rules</option>
+<option value="predict">Rules + transformer prediction (experimental)</option>
+<option value="off">Off — for comparisons</option>
+</select></label>
+<label><input type="checkbox" id="audio">Share audio when available</label><br>
+<label><input type="checkbox" id="more">Keep accepting devices and reconnects (up to 4)</label>
 </div>
 <div id="fields" hidden>
+<button id="find" type="button">Find desktops</button>
+<div id="found"></div>
 <label>Desktop Wi-Fi address<input id="host" placeholder="192.168.1.20" inputmode="decimal" autocomplete="off"></label>
-<label>Pairing code<input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="48"></label>
+<label id="codefield">Pairing code<input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="48"></label>
+<label>Optimise for<select id="want">
+<option value="">Sender's choice</option>
+<option value="readable">Readable text</option>
+<option value="smooth">Smooth motion</option>
+<option value="balanced">Balanced</option>
+<option value="latency">Lowest latency</option>
+</select></label>
+<label>Largest picture<select id="height">
+<option value="0">Full</option>
+<option value="720">720p</option>
+<option value="540">540p</option>
+</select></label>
 </div>
 <output id="secret" hidden></output>
 </section>
@@ -55,7 +84,17 @@ body.live video{height:calc(100dvh - 116px)}
 <p id="status" role="status">Ready</p>
 <div id="stats"></div>
 <button id="report" hidden>Save performance report</button>
+<p id="saved"></p>
+<div id="share" hidden>
+<label>Send text to the other side<input id="text" maxlength="4000" autocomplete="off"></label>
+<button id="send" type="button">Send text</button>
+<output id="received" hidden></output>
+<button id="copy" type="button" hidden>Copy received text</button>
+</div>
 </main>
 <script src="quality.js"></script>
+<script src="content.js"></script>
+<script src="model.js"></script>
+<script src="predictor.js"></script>
 <script src="cast.js"></script>
 </html>

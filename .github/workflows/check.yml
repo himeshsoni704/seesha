@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: cargo fmt --all --check && cargo test --workspace --locked && cargo build --release --locked
-      - run: node --test tests/quality.test.js
+      - run: node --test tests/quality.test.js tests/features.test.js
       - if: runner.os == 'Linux'
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
@@ -21,6 +21,7 @@ jobs:
           playwright install --with-deps --only-shell chromium
           host="$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++)if($i=="src"){print $(i+1);exit}}')"
           python tests/cast.py "$host"
+          python tests/cast.py "$host" --no-pin
           CHROME="$(command -v google-chrome)" python tests/cast.py "$host"
           CHROME="$(command -v google-chrome)" python tests/cast.py --gateway
           sudo apt-get update && sudo apt-get install -y coturn

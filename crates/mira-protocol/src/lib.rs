@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use std::net::Ipv4Addr;
 use std::time::{Duration, Instant};
 
+pub mod discovery;
 pub mod turn;
 
 pub fn lan(ip: Ipv4Addr) -> bool {

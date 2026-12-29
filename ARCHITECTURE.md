@@ -19,6 +19,16 @@ All requests use HTTP/1.1 with a matching numeric Host header, X-Mira: 1 and a f
 | Local | GET /health | Verify that the local service is running |
 | Local | GET /answer | Pop oldest answer, empty if none |
 | Local | POST /stop | Clear the exchange |
+| Local and LAN | GET /mode | `open` or `pin` |
+| Local | POST /report/NAME.csv | Save a performance report (LAN mode only) |
+
+## Discovery, several viewers and the data channel
+
+A receiver broadcasts `MIRA?1` on UDP 8787 and each desktop replies `MIRA!1 <ip> <open|pin> <name>`. In `--no-pin` mode both ends use a key of 32 zeros.
+
+The sender keeps one peer connection per viewer, each with its own track copy and encoder settings. To accept another viewer or a reconnect it publishes a fresh offer after each answer. A data channel named `mira` carries JSON messages: `stats` and `want` from the viewer, `text` both ways and `bye` from the sender.
+
+`web/content.js` labels the picture as static, text, motion or mixed. `web/predictor.js` runs the transformer from `ml/train.py`. Neither encodes screen regions separately.
 
 Wait for ICE gathering to finish before publishing SDP. For every capture, generate a random 16-byte AES key and display its hexadecimal form in groups of four. Transfer it independently of HTTP. For each message, choose a fresh random 12-byte IV and encrypt UTF-8 SDP with AES-128-GCM, a 128-bit tag and UTF-8 additional data `mira/1/offer` or `mira/1/answer`. Send standard base64 of IV, ciphertext and tag concatenated, at most 65,536 encoded bytes. Authenticate before installing any remote description. The fresh key binds the SDP certificate fingerprints to this invitation. The host ignores unauthenticated answers and clears the exchange after accepting one. Expired state is inaccessible after 120 seconds and discarded on the next request.
 

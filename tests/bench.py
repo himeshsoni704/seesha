@@ -53,7 +53,8 @@ def run(browser, url, profile, codec):
         rx.goto(url.replace("/send", "/watch") + suffix)
         tx.select_option("#profile", profile)
         tx.select_option("#codec", codec)
-        tx.uncheck("#adaptive")
+        tx.select_option("#optimise", "balanced")
+        tx.select_option("#adaptive", "off")
         tx.click("#start")
         try:
             tx.wait_for_selector("#secret", timeout=15000)
@@ -66,10 +67,12 @@ def run(browser, url, profile, codec):
         sent = tx.evaluate("window.miraSamples")
         got = rx.evaluate("window.miraSamples")
         # Skip the first third while bandwidth estimation ramps up.
+        width = int(profile.split(":")[0]) * 16 // 9
+        full = next((i + 1 for i, s in enumerate(got) if (s.get("width") or 0) >= width), "")
         sent, got = sent[len(sent) // 3:], got[len(got) // 3:]
         row = {"profile": profile, "requested": codec, "codec": got[-1]["codec"],
                "encoder": sent[-1]["implementation"], "relay": got[-1]["relay"],
-               "dropped": got[-1]["dropped"]}
+               "dropped": got[-1]["dropped"], "secondsToFull": full}
         for key in FIELDS:
             row[key] = median(sent if key == "encodeMs" else got, key)
         return row

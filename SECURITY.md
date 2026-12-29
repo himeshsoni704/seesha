@@ -1,5 +1,13 @@
 # Security
 
+## Test mode, discovery and the data channel
+
+- `--no-pin` removes pairing. The exchange uses a public key, so **anyone on the network can view the shared screen and audio, read and send text, and join while you share**. It is off by default, never available with `--gateway`, and the desktop page and terminal warn about it.
+- Discovery answers UDP 8787 broadcasts from private addresses with this computer's name and address, in both modes. Anyone on the LAN can learn that Mira is running.
+- **Keep accepting devices** reuses one code for the whole share, so anyone who has it can join later. It is off by default with a code.
+- Text crosses the encrypted data channel only when someone presses Send, is shown as plain text and is never put on the clipboard without a press.
+- Reports written by the desktop contain statistics only. The local page may write `.csv` files into `reports/`, with a restricted file name and a 2 MB limit.
+
 Mira is experimental. The following guidance covers LAN mode. For the optional HTTPS gateway, review the separate deployment trust model in deploy/README.md. Test only on trusted private Wi-Fi with non-sensitive content. Do not forward TCP 8787, run a public proxy or use a public hotspot. Private addresses can include VPNs and routed subnets. Restrict the host firewall to the intended LAN. WebRTC may consider other interfaces.
 
 The 128-bit code is a bearer credential. Share it privately and avoid showing it in recordings. Anyone who sees it during pairing can race the intended viewer. It never travels in the signalling request. There is no persistent identity or second confirmation. Stop the share and generate a fresh code if in doubt.

@@ -81,7 +81,7 @@ The browser test uses a synthetic display and needs a host with UDP-enabled WebR
 
 ## Device acceptance checklist
 
-For step-by-step commands, see [TESTING.md](TESTING.md).
+For step-by-step commands, including discovery, the `--no-pin` test mode and report analysis, see [TESTING.md](TESTING.md). The checklist below assumes pairing is on.
 
 - Test Linux Wayland and X11, then macOS, against a real phone. Record OS, browser, phone and WebView versions, network and selected surface.
 - Reject an incorrect code, expire an invitation, then connect with a fresh code. Confirm only one viewer is accepted.
