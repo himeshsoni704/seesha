@@ -18,11 +18,11 @@ class Phone {
 
     public static void main(String[] args) throws Exception {
         var ip = args[0];
-        var key = Pairing.key("00112233445566778899aabbccddeeff");
-        var sealed = Pairing.seal(key, "offer", "v=0 offer");
-        assert Pairing.unseal(key, "offer", sealed).equals("v=0 offer");
+        var key = Pairing.INSTANCE.key("00112233445566778899aabbccddeeff");
+        var sealed = Pairing.INSTANCE.seal(key, "offer", "v=0 offer");
+        assert Pairing.INSTANCE.unseal(key, "offer", sealed).equals("v=0 offer");
         try {
-            Pairing.unseal(key, "answer", sealed);
+            Pairing.INSTANCE.unseal(key, "answer", sealed);
             throw new AssertionError("an offer was accepted as an answer");
         } catch (javax.crypto.AEADBadTagException expected) {
             // Correct.
