@@ -24,8 +24,9 @@ class Phone {
         try {
             Pairing.INSTANCE.unseal(key, "answer", sealed);
             throw new AssertionError("an offer was accepted as an answer");
-        } catch (javax.crypto.AEADBadTagException expected) {
-            // Correct.
+        } catch (Exception expected) {
+            // Kotlin declares no checked exceptions, so match the type by hand.
+            assert expected instanceof javax.crypto.AEADBadTagException : expected;
         }
         try (var host = new PhoneHost(ip, false, "Test Phone!")) {
             host.start();
