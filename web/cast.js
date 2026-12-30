@@ -484,7 +484,8 @@ async function watchStats(s) {
 async function join(s) {
   s.host = el('host').value.trim();
   let open = false;
-  if (!online && window.Mira.mode) {
+  if (online) open = await control('mode').catch(() => '') === 'open';
+  else if (window.Mira.mode) {
     const mode = window.Mira.mode(s.host);
     if (mode.startsWith('error')) throw Error(bridgeErrors[mode] || bridgeErrors['error:unreachable']);
     open = mode === 'open';
@@ -581,7 +582,7 @@ if (online) {
     iceServers = JSON.parse(data);
     if (!Array.isArray(iceServers)) throw Error();
     el('start').disabled = false;
-    if (!iceServers.length) statusText('No STUN or TURN configured. Internet connections may fail.');
+    if (!iceServers.length && location.hostname !== '127.0.0.1') statusText('No STUN or TURN configured. Internet connections may fail.');
   }).catch(() => statusText('Check gateway ICE configuration.'));
 } else if (!receiver) {
   el('start').disabled = true;
@@ -597,6 +598,8 @@ if (receiver) {
   el('host').parentElement.hidden = online;
   el('find').hidden = !window.Mira?.discover;
   el('find').onclick = findDesktops;
+  el('sharephone').hidden = !window.Mira?.shareScreen;
+  el('sharephone').onclick = () => window.Mira.shareScreen();
   el('title').textContent = 'Connect to a screen';
   el('help').textContent = online ? 'Enter the private code from the sender.' : 'Start Mira on your desktop and join the same Wi-Fi network.';
   el('fields').hidden = false;

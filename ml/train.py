@@ -58,7 +58,11 @@ def from_report(path):
     with open(path, newline="") as f:
         for r in csv.DictReader(f):
             if r.get("availableMbps") and r.get("targetMbps"):
-                rows.append((float(r["availableMbps"]) / float(r["targetMbps"]),
+                available, target = float(r["availableMbps"]), float(r["targetMbps"])
+                sent = float(r["mbps"]) if r.get("mbps") else None
+                # Same rule as appLimited() in web/predictor.js.
+                idle = sent is not None and sent < 0.5 * target and sent < 0.7 * available
+                rows.append((1.5 if idle else available / target,
                              float(r["rttMs"] or 0), float(r["lossPct"] or 0)))
     return np.array(rows).reshape(-1, 3)
 

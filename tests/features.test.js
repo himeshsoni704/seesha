@@ -51,3 +51,18 @@ test('report names carry the configuration and untrusted stats are filtered', ()
     '2026-12-29_16-05-09_1080p30_h264_auto_rules_device1.csv');
   assert.deepEqual(q.receiverColumns({width: 640, fps: 'x', evil: 1}), {rxWidth: 640});
 });
+
+test('a still screen with a low bandwidth estimate is not predicted as trouble', () => {
+  const run = step => {
+    const predictor = new p.Predictor(model);
+    let out = null;
+    for (let i = 0; i < p.WINDOW; i++) out = predictor.update(step(i), 6);
+    return out;
+  };
+  // The estimate sinks while almost nothing is sent. Without the rule this scored above 0.9.
+  const still = run(i => ({mbps: 0.05, availableMbps: 5 - i * 0.27, rttMs: 20, lossPct: 0}));
+  // The same estimate with the sender filling it is a real shortage.
+  const full = run(i => ({mbps: (5 - i * 0.27) * 0.9, availableMbps: 5 - i * 0.27, rttMs: 20, lossPct: 0}));
+  assert.ok(still < 0.3, `still screen ${still}`);
+  assert.ok(full > 0.7, `filled link ${full}`);
+});

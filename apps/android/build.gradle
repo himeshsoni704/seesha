@@ -21,6 +21,11 @@ android {
     sourceSets.main.assets.srcDirs = ['../../web']
 }
 
+dependencies {
+    // Prebuilt Google WebRTC (BSD-3-Clause), used only for sharing this phone's screen.
+    implementation 'io.github.webrtc-sdk:android:144.7559.09'
+}
+
 def notices = tasks.register('collectNotices', Sync) {
     from(rootProject.file('LICENSE'))
     from(rootProject.file('docs')) {

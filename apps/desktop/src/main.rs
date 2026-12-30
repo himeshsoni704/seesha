@@ -16,13 +16,15 @@ const SCRIPTS: [(&str, &str); 5] = [
     ("/predictor.js", include_str!("../../../web/predictor.js")),
 ];
 const USAGE: &str =
-    "Usage: mira-desktop [private Wi-Fi IPv4 address] [--no-pin]\n       mira-desktop --gateway";
+    "Usage: mira-desktop [private Wi-Fi IPv4 address] [--no-pin]\n       mira-desktop --gateway\n       mira-desktop --view <phone's private Wi-Fi IPv4 address>";
 
 #[derive(Clone, Copy)]
 struct Options {
     gateway: bool,
     /// Test mode: viewers need no pairing code.
     open: bool,
+    /// Watch a sender on this private address, such as a phone, instead of sharing.
+    view: Option<Ipv4Addr>,
 }
 
 /// Save a performance report under `reports/`. Only plain CSV file names are accepted.
@@ -50,6 +52,25 @@ fn ice() -> String {
         return turn::ice_json(&secret, &urls, expires).unwrap_or_else(|| "[]".into());
     }
     var("MIRA_ICE").unwrap_or_else(|| "[]".into())
+}
+
+/// Forward a viewer request to the chosen sender, which serves the same two calls as
+/// this host's LAN port. The target comes from the command line, never from the page.
+fn forward(host: Ipv4Addr, method: &str, path: &str, body: &str) -> Option<String> {
+    let timeout = Duration::from_secs(3);
+    let mut socket = TcpStream::connect_timeout(&(host, 8787).into(), timeout).ok()?;
+    socket.set_read_timeout(Some(timeout)).ok()?;
+    socket.set_write_timeout(Some(timeout)).ok()?;
+    write!(
+        socket,
+        "{method} {path} HTTP/1.1\r\nHost: {host}:8787\r\nX-Mira: 1\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .ok()?;
+    let mut reply = String::new();
+    socket.take(128 * 1024).read_to_string(&mut reply).ok()?;
+    let (head, out) = reply.split_once("\r\n\r\n")?;
+    head.starts_with("HTTP/1.1 200").then(|| out.to_owned())
 }
 
 fn serve(
@@ -125,7 +146,28 @@ fn serve(
             return Ok(());
         };
         let gateway = local && options.gateway;
+        let viewing = local.then_some(options.view).flatten();
         let (status, mime, out) = match (local, *method, *path) {
+            (true, "GET", "/watch") if viewing.is_some() => {
+                ("200 OK", "text/html", PAGE.to_owned())
+            }
+            (true, "GET", "/ice") if viewing.is_some() && api => {
+                ("200 OK", "application/json", "[]".to_owned())
+            }
+            (true, "GET", "/mode" | "/viewer/offer") | (true, "POST", "/viewer/answer")
+                if viewing.is_some() && api =>
+            {
+                let path = path.strip_prefix("/viewer").unwrap_or(path);
+                match viewing.and_then(|host| forward(host, method, path, body)) {
+                    Some(out) => ("200 OK", "text/plain", out),
+                    None => ("404 Not Found", "text/plain", String::new()),
+                }
+            }
+            _ if viewing.is_some()
+                && !(*method == "GET" && SCRIPTS.iter().any(|(n, _)| n == path)) =>
+            {
+                ("404 Not Found", "text/plain", String::new())
+            }
             (true, "GET", "/send" | "/watch") if gateway => {
                 ("200 OK", "text/html", PAGE.to_owned())
             }
@@ -238,16 +280,33 @@ fn main() -> io::Result<()> {
     let mut options = Options {
         gateway: false,
         open: false,
+        view: None,
     };
     let mut address = None;
-    for arg in std::env::args().skip(1) {
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--view" => {
+                let host = args.next().and_then(|a| a.parse::<Ipv4Addr>().ok());
+                options.view = Some(host.filter(|ip| lan(*ip)).ok_or_else(usage)?);
+            }
             "--gateway" => options.gateway = true,
             "--no-pin" => options.open = true,
             _ => address = Some(arg.parse::<Ipv4Addr>().map_err(|_| usage())?),
         }
     }
     let state = Arc::new(Mutex::new(Exchange::default()));
+    if let Some(host) = options.view {
+        if options.gateway || options.open || address.is_some() {
+            return Err(usage());
+        }
+        let listener = TcpListener::bind(("127.0.0.1", 0))?;
+        println!(
+            "Open http://{}/watch in Chrome or Chromium to view {host}",
+            listener.local_addr()?
+        );
+        return listen(listener, true, options, state);
+    }
     if options.gateway {
         if options.open || address.is_some() {
             return Err(usage());

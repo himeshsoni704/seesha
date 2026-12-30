@@ -1,6 +1,7 @@
 package org.mira.cast
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.webkit.*
 import java.net.DatagramPacket
@@ -46,7 +47,9 @@ class MainActivity : Activity() {
                 return WebResourceResponse(type, "UTF-8", assets.open(file))
             }
         }
-        screen.addJavascriptInterface(Signaling(), "Mira")
+        screen.addJavascriptInterface(Signaling {
+            runOnUiThread { startActivity(Intent(this, ShareActivity::class.java)) }
+        }, "Mira")
         screen.loadUrl(ORIGIN)
     }
 
@@ -62,7 +65,10 @@ class MainActivity : Activity() {
 }
 
 // WebView dispatches bridge calls on a dedicated thread. Only bundled JS has access.
-class Signaling {
+class Signaling(private val share: () -> Unit = {}) {
+    @JavascriptInterface
+    fun shareScreen() = share()
+
     // Returns one "address mode name" line for each desktop that answers a broadcast.
     @JavascriptInterface
     fun discover(): String {

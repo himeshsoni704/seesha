@@ -27,6 +27,14 @@ jobs:
           sudo apt-get update && sudo apt-get install -y coturn
           sudo systemctl stop coturn
           CHROME="$(command -v google-chrome)" tests/relay.sh "$host"
+          sudo apt-get install -y gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-nice gir1.2-gst-plugins-bad-1.0 \
+            gir1.2-gst-plugins-base-1.0 python3-gi python3-cryptography xvfb
+          export CHROME="$(command -v google-chrome)"
+          python tests/native.py "$host" --source test
+          python tests/native.py "$host" --source test --codec vp8
+          Xvfb :99 -screen 0 1280x720x24 & sleep 2
+          DISPLAY=:99 python tests/native.py "$host" --source x11
   android:
     runs-on: ubuntu-24.04
     steps:

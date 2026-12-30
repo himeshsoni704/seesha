@@ -4,9 +4,18 @@
 (function (root) {
   const WINDOW = 16;
 
+  // A still screen sends very little, so the bandwidth estimate has nothing to measure
+  // and can drift low. While neither the target nor the estimate is being used, a low
+  // estimate is not evidence of trouble. Delay and loss still count.
+  // Idea from Selkies' application-limited ticks; ml/train.py applies the same rule.
+  function appLimited(sentMbps, availableMbps, targetMbps) {
+    return sentMbps != null && sentMbps < 0.5 * targetMbps && sentMbps < 0.7 * availableMbps;
+  }
+
   function features(v, targetMbps, previousRtt) {
     const rtt = v.rttMs == null ? 0 : v.rttMs;
-    const available = v.availableMbps == null ? 1.5 : v.availableMbps / targetMbps;
+    const available = v.availableMbps == null || appLimited(v.mbps, v.availableMbps, targetMbps)
+      ? 1.5 : v.availableMbps / targetMbps;
     return [Math.min(available, 2), Math.min(rtt, 1000) / 200, Math.min(v.lossPct || 0, 50) / 10,
       Math.max(-2, Math.min(2, (rtt - (previousRtt == null ? rtt : previousRtt)) / 50))];
   }
@@ -59,7 +68,7 @@
     }
   }
 
-  const api = {WINDOW, features, predict, Predictor};
+  const api = {WINDOW, appLimited, features, predict, Predictor};
   if (typeof module !== 'undefined') module.exports = api;
   else root.MiraPredictor = api;
 })(this);
