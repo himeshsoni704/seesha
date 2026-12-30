@@ -19,3 +19,9 @@ The Android app permits cleartext transport for encrypted signalling. Its JavaSc
 Use **Stop** in the sender or the browser's stop-sharing control to end capture. The sender also checks the local service every three seconds after pairing. Browser timer throttling can delay detection of a stopped process.
 
 Report vulnerabilities privately through GitHub security advisories if available. Otherwise contact the repository owner privately to agree on a secure channel. Never post pairing codes, raw SDP, network addresses or screen recordings in public issues.
+
+## Phone sharing and `--view`
+
+While a phone is sharing it listens on TCP and UDP 8787 of the local network. Peers must have private addresses, and the offer and answer are sealed with the pairing code shown on the phone. "No pairing code" removes that protection. Android shows its own capture permission dialog every time.
+
+`mira-desktop --view <address>` forwards only the invitation calls, and only to the address given on the command line.

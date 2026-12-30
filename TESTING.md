@@ -135,3 +135,54 @@ gh pr create --base main --head feat/roadmap-phase1 --fill
 gh pr checks --watch
 gh pr merge --merge
 ```
+
+## 8. Linux native sender
+
+Install (Ubuntu or Debian names):
+
+```sh
+sudo apt install gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+  gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-nice gstreamer1.0-pipewire \
+  gir1.2-gst-plugins-bad-1.0 gir1.2-gst-plugins-base-1.0 python3-gi python3-cryptography
+```
+
+On Arch the packages are `gstreamer gst-plugins-{base,good,bad,ugly} gst-plugin-pipewire libnice python-gobject python-cryptography`.
+
+In one terminal start the desktop, in another the sender with the address the desktop printed:
+
+```sh
+./target/release/mira-desktop --no-pin
+python3 apps/linux-sender/sender.py http://127.0.0.1:PORT/
+```
+
+Do not press **Choose screen** in the browser at the same time. Connect from the phone as usual.
+Try `--source x11` or `--source wayland` if the guess is wrong, `--encoder x264enc` if a hardware encoder fails,
+and `--height 1080 --bitrate 6000` for quality. A report is saved in `reports/` when the viewer leaves.
+
+## 9. Share a phone's screen
+
+Install the newest APK from CI (section 2) on the sending phone. Both devices must share one Wi-Fi network.
+
+1. Open Mira, tap **Share this phone's screen**, then **Share screen**, and accept the dialog.
+2. To watch on a second phone: open Mira, tap **Find desktops**, pick the sending phone, enter its code.
+3. To watch on a laptop, use the address the sending phone shows:
+
+```sh
+./target/release/mira-desktop --view 192.168.1.30
+```
+
+Open the printed `/watch` address, enter the code and click **Connect**.
+
+Please note: does the permission dialog appear, does the picture follow rotation, does **Stop** end the viewer,
+and does it keep going after you leave the Mira app?
+
+## 10. Automated checks for the new parts
+
+```sh
+node --test tests/quality.test.js tests/features.test.js    # includes the still-screen case
+pip install playwright==1.56.0 && playwright install chromium
+CHROME="$(command -v google-chrome)" python3 tests/native.py <your private IP> --source test
+```
+
+H.264 needs Google Chrome; for plain Chromium add `--codec vp8`.
+The phone's signalling is checked by `tests/bridge.sh` after an Android build.

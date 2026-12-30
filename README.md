@@ -60,6 +60,13 @@ Use the desktop's private Wi-Fi IPv4, for example 192.168.1.20. On Linux check `
 
 Keep the code private. Test with non-sensitive content. Allow TCP 8787 from your trusted LAN and local WebRTC UDP traffic. Do not port-forward. Guest isolation, restricted browser policies, multicast filtering, VPNs and firewalls can prevent connections. Check both devices are on the same reachable subnet. Turn off screen sharing before troubleshooting. See [security guidance](SECURITY.md).
 
+## Other senders
+
+- Linux without a browser: `apps/linux-sender/sender.py` (prototype)
+- An Android phone's screen: **Share this phone's screen** in the app; watch from a laptop with `mira-desktop --view <phone address>`
+
+See [docs/EXPLAINED.md](docs/EXPLAINED.md) and [TESTING.md](TESTING.md).
+
 ## Automated checks
 
 Run after building both apps. Replace the example address with your private interface address. Stop any running Mira server first.

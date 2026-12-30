@@ -21,12 +21,12 @@ Reviewed 29 December 2026 from shallow clones of each default branch (READMEs, l
 - **MediaMTX is a media server, not a relay.** It can read the video, and every viewer gets the same encoding. TURN keeps media end-to-end encrypted and per-viewer quality stays.
 - **wgpu draws frames. It does not decode them.**
 - **FFmpeg** covers encoding but not a whole WebRTC session. Licence depends on the build.
-- **PCHome and OpenStream** were not identified. No capture project called PCHome turned up (a PChome shop listing appears among the image links in the first planning document). Several unrelated projects are named OpenStream. Add links if specific ones were meant.
+- **PCHome** (`colgecen/PCHome`) and **OpenStream** (`gtkacz/openstream`) are covered in [EXPLAINED.md](EXPLAINED.md), section 5. Both are MIT.
 
 ## Suggested order
 
 1. Collect real reports (see TESTING.md). They decide whether capture, encoding or the network is the bottleneck.
-2. Fix the predictor's quiet-screen case. It reads WebRTC's available bandwidth, which may stay low while little is being sent, so it could lower quality for no reason. Selkies ignores queue signals when the stream offers under half its target. This is untested in Mira.
-3. Prototype a Linux native sender with GStreamer against the existing signalling.
-4. Android sender, following ScreenStream.
+2. Quiet-screen case in the predictor: fixed. See EXPLAINED.md, section 4.
+3. Linux native sender with GStreamer: prototype in `apps/linux-sender/`. It still needs congestion control.
+4. Android sender: first version in `apps/android/`. It needs testing on a device.
 5. iroh and native receivers later. MediaMTX only if viewer counts outgrow one connection each.

@@ -14,6 +14,10 @@ Mira's original code uses GPL-3.0-only. Retain the upstream notices for adapted 
 
 The gateway generates TURN credentials with the RustCrypto [hmac](https://github.com/RustCrypto/MACs) and [sha1](https://github.com/RustCrypto/hashes) crates and [base64](https://github.com/marshallpierce/rust-base64), all MIT or Apache-2.0. Cargo.lock lists their transitive dependencies.
 
+The Android app also includes `io.github.webrtc-sdk:android` 144.7559.09, a prebuilt Google WebRTC (BSD-3-Clause), for sharing the phone's screen.
+
+The optional Linux sender uses the system's GStreamer (mostly LGPL; `x264enc` is GPL), PyGObject (LGPL) and `cryptography` (Apache-2.0 or BSD).
+
 ## Build and test tools
 
 The Gradle 8.10.2 wrapper is generated from the [official distribution](https://gradle.org/release-checksums/), SHA-256 pinned. See Gradle-LICENSE.txt and Gradle-NOTICE.txt. Google's [Android Gradle Plugin](https://android.googlesource.com/platform/tools/base/+/mirror-goog-studio-main/build-system/gradle-core/) 8.7.3 and JetBrains Kotlin Gradle plugin 2.0.21 are Apache-2.0 build tools. [Playwright](https://github.com/microsoft/playwright-python) is an Apache-2.0 test dependency. GitHub Actions uses actions/checkout, setup-java and upload-artifact as CI services. Their tools and transitive development dependencies are not packaged as app libraries.
