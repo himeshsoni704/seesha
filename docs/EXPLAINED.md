@@ -119,7 +119,7 @@ Measure time from a change on the sender to a sharp picture on the receiver, for
 
 | Priority | Task | Who |
 | --- | --- | --- |
-| 1 | Run TESTING.md sections 8 to 10 and push `reports/` | You |
+| 1 | Run TESTING.md parts A and B and push `reports/` | You |
 | 2 | Add congestion control to the native sender | Next code step |
 | 3 | Test the Wayland portal and a hardware encoder | You, then fix |
 | 4 | Shared encoders for several viewers | Code |

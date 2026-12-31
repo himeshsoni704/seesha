@@ -1,188 +1,238 @@
-# How to check Mira on your own devices
+# How to test Mira
 
-These steps test the `feat/roadmap-phase1` branch from a Linux desktop to an Android phone on the same Wi-Fi.
+Tests the `feat/roadmap-phase1` branch. Part A runs by itself on your computer. Part B needs your phone.
 
-You need Rust 1.85+, Chrome or Chromium, and an Android 8+ phone. The [GitHub CLI](https://cli.github.com) and `adb` make installing the app easier.
-
-## 1. Get the code
+## 0. Get the code and tools
 
 ```sh
-git clone https://github.com/himeshsoni704/seesha.git
+git clone https://github.com/himeshsoni704/seesha.git   # skip if already cloned
 cd seesha
-git switch feat/roadmap-phase1
-```
-
-Already cloned? From inside the folder:
-
-```sh
 git fetch origin
 git switch feat/roadmap-phase1
 git pull
 ```
 
-## 2. Install the Android app
+Install the tools for your Linux.
 
-Download the APK that CI built, then install it with USB debugging enabled on the phone.
+**Arch**
+
+```sh
+sudo pacman -S --needed rust nodejs python chromium github-cli android-tools coturn xorg-server-xvfb \
+  gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-plugin-pipewire \
+  libnice python-gobject python-cryptography
+```
+
+**Ubuntu or Debian** (needs Rust 1.85 or newer from [rustup.rs](https://rustup.rs))
+
+```sh
+sudo apt install nodejs python3-venv gh adb coturn xvfb gstreamer1.0-tools gstreamer1.0-plugins-base \
+  gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-nice \
+  gstreamer1.0-pipewire gir1.2-gst-plugins-bad-1.0 gir1.2-gst-plugins-base-1.0 python3-gi python3-cryptography
+```
+
+**Fedora** (`x264enc` needs RPM Fusion)
+
+```sh
+sudo dnf install rust cargo nodejs gh android-tools coturn xorg-x11-server-Xvfb gstreamer1 \
+  gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-ugly \
+  libnice-gstreamer1 pipewire-gstreamer python3-gobject python3-cryptography
+```
+
+The coturn package may start a service that holds port 3478. Stop it before testing: `sudo systemctl stop coturn`
+
+---
+
+# Part A: automated tests
+
+## A1. Everything at once
+
+```sh
+tests/all.sh
+```
+
+If it picks the wrong address (a VPN, say): `tests/all.sh 192.168.1.20`.
+
+It uses your installed Chrome or Chromium, or downloads a test browser if there is none. Each line ends in `PASS`, `FAIL` or `SKIP`, and a failure names its log file.
+Android steps are skipped unless you have the Android SDK; GitHub runs them for you (A3).
+
+## A2. One at a time
+
+```sh
+export IP=192.168.1.20        # your own private address: ip -4 addr
+
+cargo fmt --all --check
+cargo test --workspace --locked
+cargo build --release --locked
+node --test tests/quality.test.js tests/features.test.js
+
+python3 -m venv .venv
+. .venv/bin/activate
+pip install playwright==1.56.0
+playwright install chromium
+
+python tests/cast.py $IP                 # pairing code
+python tests/cast.py $IP --no-pin        # open mode, two viewers
+python tests/cast.py --gateway           # internet gateway
+tests/relay.sh $IP                       # video through TURN only
+
+python tests/native.py $IP --source test --codec vp8
+CHROME="$(command -v chromium || command -v google-chrome)" python tests/native.py $IP --source test --encoder x264enc
+```
+
+The H.264 line needs a browser with H.264: Arch's Chromium or Google Chrome.
+
+With the Android SDK:
+
+```sh
+./gradlew :apps:android:assembleDebug :apps:android:lintDebug
+tests/bridge.sh $IP
+```
+
+Speed benchmark (measures, does not pass or fail):
+
+```sh
+python tests/bench.py --seconds 30 --out bench.csv
+```
+
+## A3. GitHub's checks
 
 ```sh
 gh auth login
-gh run download "$(gh run list -R himeshsoni704/seesha -b feat/roadmap-phase1 -L1 --json databaseId -q '.[0].databaseId')" -R himeshsoni704/seesha -n mira-android-debug -D apk
+gh run list -b feat/roadmap-phase1 -L3
+gh run watch        # pick a running one
+gh run view --log-failed "$(gh run list -b feat/roadmap-phase1 -L1 --json databaseId -q '.[0].databaseId')"
+```
+
+---
+
+# Part B: tests on your devices
+
+Keep the computer and phones on the same Wi-Fi.
+
+## B1. Install the app
+
+Enable USB debugging on the phone, then:
+
+```sh
+gh run download "$(gh run list -b feat/roadmap-phase1 -L1 --json databaseId -q '.[0].databaseId')" -n mira-android-debug -D apk
 adb devices
-adb uninstall org.mira.cast   # only if an older build is installed
+adb uninstall org.mira.cast      # if an older build is installed
 adb install apk/android-debug.apk
 ```
 
-Without these tools, open the newest [run on the branch](https://github.com/himeshsoni704/seesha/actions?query=branch%3Afeat%2Froadmap-phase1), download `mira-android-debug`, unzip it and copy the APK to the phone. CI artifacts expire after a while. If this one has gone, use a newer run on the branch.
+If the download says the file is missing or already exists, remove the `apk` folder, or pick a newer run on the
+[Actions page](https://github.com/himeshsoni704/seesha/actions?query=branch%3Afeat%2Froadmap-phase1).
 
-## 3. Start the desktop
-
-```sh
-cargo build --release --locked
-./target/release/mira-desktop --no-pin     # testing: no pairing code
-```
-
-The program finds your Wi-Fi address itself. If it picks the wrong one (a VPN, say), add it: `./target/release/mira-desktop 192.168.1.20 --no-pin`.
-
-**`--no-pin` lets anyone on the same network watch your screen and send you text.** Use it only on a network you trust, and leave it off otherwise.
-
-If you use `ufw`, allow your own network (change the range to match yours). UDP 8787 is for discovery:
+If you use `ufw` (change the range to match your network):
 
 ```sh
 sudo ufw allow from 192.168.1.0/24 to any port 8787 proto tcp
 sudo ufw allow from 192.168.1.0/24 to any port 8787 proto udp
 ```
 
-## 4. Cast and check
+## B2. Cast from the desktop browser
 
-1. Open the `http://127.0.0.1:…` address that the program prints, in Chrome.
-2. Choose the settings, then click **Choose screen**.
-3. In the Mira app, tap your desktop under **Find desktops**. With `--no-pin` it connects at once. If nothing is listed, type the address and tap **Connect**.
+```sh
+cargo build --release --locked
+./target/release/mira-desktop --no-pin
+```
 
-| Check | Expected |
-| --- | --- |
-| Find desktops | Your computer is listed with its address |
-| Two phones or two apps | The sender shows "Sharing with 2 devices" |
-| Turn the phone's Wi-Fi off for 10 seconds | The app reconnects by itself |
-| Send text in each direction | It appears on the other side |
-| Share a Chrome tab with audio | Sound plays after **Enable sound** |
-| Stop on the desktop | Each phone says the sender stopped |
-| Without `--no-pin`, wrong code | "Pairing failed" |
+Open the printed `http://127.0.0.1:…` address, click **Choose screen**, and in the app tap **Find desktops**.
 
-## 5. Record and analyse
+**`--no-pin` lets anyone on the network watch your screen.** Use it only on a network you trust.
 
-When you press **Stop**, the desktop saves one file per device in `reports/`, named by date, profile, codec, mode and adaptation, for example `2026-12-29_16-05-09_1080p30_h264_auto_rules_device1.csv`. The phone's numbers are in the same file.
+| Do this | Expected | Result |
+| --- | --- | --- |
+| Tap **Find desktops** | Your computer is listed | |
+| Connect two phones | "Sharing with 2 devices" | |
+| Phone Wi-Fi off for 10 seconds | Reconnects by itself | |
+| Send text each way | Arrives on the other side | |
+| Share a tab with audio | Sound after **Enable sound** | |
+| Press **Stop** | Phone says the sender stopped | |
+| Restart without `--no-pin`, type a wrong code | "Pairing failed" | |
+| Show small text, leave it still for 2 minutes, then scroll | Stays sharp, no drop in quality | |
 
-Play the same moving video for two minutes in each run. Set **Optimise for** to **Balanced** so that runs compare fairly.
+For the last row use adaptation "Rules + transformer". It checks the quiet-screen fix.
+
+## B3. Record performance reports
+
+Each **Stop** saves a CSV per viewer in `reports/`. Play the same moving video for 2 minutes per run,
+with **Optimise for** set to **Balanced**:
 
 1. 1080p 30 fps, H.264, adaptation Off
 2. 1080p 30 fps, VP8, adaptation Off
-3. 720p 30 fps, H.264 and then VP8, adaptation Off
-4. 1080p 30 fps, best codec, adaptation "Rules + transformer"
+3. 720p 30 fps, H.264, adaptation Off
+4. 720p 30 fps, VP8, adaptation Off
+5. 1080p 30 fps, best codec, "Rules + transformer"
 
 ```sh
 python3 tools/analyze.py reports
-```
-
-Then commit the reports so they can be reviewed. They hold timing and picture statistics, with no screen content, text or addresses.
-
-```sh
 git add reports
-git commit -m "Add cast reports from <phone model>, <desktop CPU>, <Wi-Fi band>"
+git commit -m "Add cast reports: <phone>, <CPU>, <Wi-Fi band>"
 git push
 ```
 
-To teach the predictor your network, after collecting several reports:
+## B4. Linux native sender
+
+Terminal 1:
 
 ```sh
-pip install jax jaxlib numpy
-python3 ml/train.py --reports reports
-cargo build --release
+./target/release/mira-desktop --no-pin
 ```
 
-Rebuild the APK too if you want the app to carry the same files.
-
-## 6. Automated checks (optional)
-
-Stop any running Mira server first.
+Terminal 2, with the address terminal 1 printed:
 
 ```sh
-cargo fmt --all --check
-cargo test --workspace --locked
-cargo build --release --locked
-node --test tests/quality.test.js tests/features.test.js
-python3 -m venv .venv
-. .venv/bin/activate
-pip install playwright==1.56.0
-playwright install chromium
-python tests/cast.py 192.168.1.20
-python tests/cast.py 192.168.1.20 --no-pin
-python tests/cast.py --gateway
-python tests/bench.py --seconds 30 --out bench.csv
+python3 apps/linux-sender/sender.py http://127.0.0.1:PORT/
 ```
 
-The relay test also needs coturn. Stop its background service so the test can use port 3478:
+Do not press **Choose screen** in the browser. Connect from the phone as usual.
+
+| Do this | Add to the command | Expected | Result |
+| --- | --- | --- | --- |
+| Default | | Screen dialog (Wayland), then video on the phone | |
+| X11 session | `--source x11` | Video on the phone | |
+| Software encoder | `--encoder x264enc` | Video on the phone | |
+| VA-API (Intel, AMD) | `--encoder vah264enc` | Video, lower CPU use | |
+| NVIDIA | `--encoder nvh264enc` | Video, lower CPU use | |
+| 1080p | `--height 1080 --bitrate 6000` | Sharper text | |
+| Close the app on the phone | | "Viewer left", report saved | |
+
+## B5. Share a phone's screen
+
+Install the app on the sending phone (B1). Start the log first, so a crash is recorded:
 
 ```sh
-sudo apt-get install coturn
-sudo systemctl stop coturn
-tests/relay.sh 192.168.1.20
+adb logcat -c
+adb logcat | grep -iE "AndroidRuntime|org\.mira|webrtc" | tee phone.log
 ```
 
-## 7. Merge when you are happy
+On the phone: **Share this phone's screen**, then **Share screen**, and accept the dialog.
+
+Watch on a laptop, using the address the phone shows:
+
+```sh
+./target/release/mira-desktop --view 192.168.1.30
+```
+
+Open the printed `/watch` address, enter the phone's code, click **Connect**.
+Or watch on a second phone: **Find desktops**, pick the sending phone.
+
+| Do this | Expected | Result |
+| --- | --- | --- |
+| Accept the dialog | Address and code appear | |
+| Connect from the laptop | Phone's screen appears | |
+| Connect from a second phone | Phone's screen appears | |
+| Rotate the sending phone | Picture follows | |
+| Leave the Mira app, use other apps | Sharing continues | |
+| Press **Stop** | Viewer says the sender stopped | |
+
+---
+
+# Part C: merge when you are happy
 
 ```sh
 gh pr create --base main --head feat/roadmap-phase1 --fill
 gh pr checks --watch
 gh pr merge --merge
 ```
-
-## 8. Linux native sender
-
-Install (Ubuntu or Debian names):
-
-```sh
-sudo apt install gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-  gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-nice gstreamer1.0-pipewire \
-  gir1.2-gst-plugins-bad-1.0 gir1.2-gst-plugins-base-1.0 python3-gi python3-cryptography
-```
-
-On Arch the packages are `gstreamer gst-plugins-{base,good,bad,ugly} gst-plugin-pipewire libnice python-gobject python-cryptography`.
-
-In one terminal start the desktop, in another the sender with the address the desktop printed:
-
-```sh
-./target/release/mira-desktop --no-pin
-python3 apps/linux-sender/sender.py http://127.0.0.1:PORT/
-```
-
-Do not press **Choose screen** in the browser at the same time. Connect from the phone as usual.
-Try `--source x11` or `--source wayland` if the guess is wrong, `--encoder x264enc` if a hardware encoder fails,
-and `--height 1080 --bitrate 6000` for quality. A report is saved in `reports/` when the viewer leaves.
-
-## 9. Share a phone's screen
-
-Install the newest APK from CI (section 2) on the sending phone. Both devices must share one Wi-Fi network.
-
-1. Open Mira, tap **Share this phone's screen**, then **Share screen**, and accept the dialog.
-2. To watch on a second phone: open Mira, tap **Find desktops**, pick the sending phone, enter its code.
-3. To watch on a laptop, use the address the sending phone shows:
-
-```sh
-./target/release/mira-desktop --view 192.168.1.30
-```
-
-Open the printed `/watch` address, enter the code and click **Connect**.
-
-Please note: does the permission dialog appear, does the picture follow rotation, does **Stop** end the viewer,
-and does it keep going after you leave the Mira app?
-
-## 10. Automated checks for the new parts
-
-```sh
-node --test tests/quality.test.js tests/features.test.js    # includes the still-screen case
-pip install playwright==1.56.0 && playwright install chromium
-CHROME="$(command -v google-chrome)" python3 tests/native.py <your private IP> --source test
-```
-
-H.264 needs Google Chrome; for plain Chromium add `--codec vp8`.
-The phone's signalling is checked by `tests/bridge.sh` after an Android build.
