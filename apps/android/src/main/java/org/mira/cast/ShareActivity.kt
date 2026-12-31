@@ -8,9 +8,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
 
 // Controls for sharing this phone's screen. The work happens in ShareService.
@@ -18,6 +20,7 @@ class ShareActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
     private lateinit var noCode: CheckBox
+    private lateinit var tests: Spinner
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -32,6 +35,12 @@ class ShareActivity : Activity() {
         status = TextView(this).apply { textSize = 20f }
         noCode = CheckBox(this).apply {
             text = "No pairing code (testing only: anyone on this Wi-Fi can watch)"
+        }
+        tests = Spinner(this).apply {
+            adapter = ArrayAdapter(this@ShareActivity, android.R.layout.simple_spinner_dropdown_item, listOf(
+                "Normal sharing",
+                "Test each setting once (7 runs, 25 s each)",
+                "Test every combination (36 runs, 25 s each)"))
         }
         val start = Button(this).apply {
             text = "Share screen"
@@ -49,6 +58,7 @@ class ShareActivity : Activity() {
             setPadding(48, 96, 48, 48)
             addView(status)
             addView(noCode)
+            addView(tests)
             addView(start)
             addView(stop)
         })
@@ -60,7 +70,9 @@ class ShareActivity : Activity() {
         if (request != 1 || result != RESULT_OK || data == null) return
         startForegroundService(Intent(this, ShareService::class.java)
             .putExtra(ShareService.EXTRA_CONSENT, data)
-            .putExtra(ShareService.EXTRA_OPEN, noCode.isChecked))
+            .putExtra(ShareService.EXTRA_OPEN, noCode.isChecked)
+            .putExtra(ShareService.EXTRA_SWEEP,
+                listOf("", "each", "all")[tests.selectedItemPosition.coerceIn(0, 2)]))
     }
 
     override fun onStart() {

@@ -124,7 +124,7 @@ function endCast(message = 'Stopped') {
   clearTimeout(s.timer);
   clearTimeout(s.lost);
   clearInterval(s.ticker);
-  if (receiver) s.pc?.close();
+  if (receiver) { saveSetting(s); s.pc?.close(); }
   else {
     for (const p of [...s.peers]) dropPeer(s, p, true);
     if (s.pending) closePeer(s.pending, false);
@@ -177,7 +177,9 @@ async function apply(s, p) {
   const preset = Q.preset(mode, s.fps);
   const step = p.controller ? p.controller.step : Q.ladder[0];
   const size = p.track.getSettings().height || s.height;
-  const limit = p.request.height && size > p.request.height ? size / p.request.height : 1;
+  // A sweep captures once at full size and scales down for each profile.
+  const largest = Math.min(p.request.height || Infinity, s.plan ? s.height : Infinity);
+  const limit = size > largest ? size / largest : 1;
   const encoding = {
     maxBitrate: Math.round(s.maxBitrate * preset.bitrate * step.bitrate),
     maxFramerate: Math.max(1, Math.round(preset.fps * step.fps)),
@@ -210,8 +212,13 @@ function closePeer(p, polite) {
 }
 
 function dropPeer(s, p, polite) {
+  // The last setting of a sweep ends the cast, which says goodbye to the viewer.
+  if (current === s && s.plan && s.peers.has(p) && s.step + 1 >= s.plan.length)
+    return endCast('All ' + s.plan.length + ' settings tested. Reports are in reports/.');
   if (!s.peers.delete(p)) return;
   clearTimeout(p.lost);
+  clearTimeout(p.sweep);
+  if (current === s && s.plan) s.step++;
   saveReport(s, p);
   closePeer(p, polite);
   if (current !== s) return;
@@ -225,6 +232,10 @@ function showPeers(s) {
   statusText(n ? 'Sharing with ' + n + (n === 1 ? ' device' : ' devices')
     : openDesktop ? 'Open for connections…' : 'Waiting for Android…');
   el('share').hidden = !n;
+  if (s.plan) {
+    statusText('Test ' + (s.step + 1) + ' of ' + s.plan.length + ': ' + s.profile.replace(':', 'p') + ', ' +
+      s.codec + ', ' + s.optimise + ', adaptation ' + s.adaptive + (n ? '' : ' (waiting for viewer)'));
+  }
 }
 
 function watch(s, p) {
@@ -232,7 +243,11 @@ function watch(s, p) {
     if (current !== s || !s.peers.has(p)) return;
     const state = p.pc.connectionState;
     clearTimeout(p.lost);
-    if (state === 'connected') { apply(s, p); showPeers(s); }
+    if (state === 'connected') {
+      apply(s, p);
+      showPeers(s);
+      if (s.plan && !p.sweep) p.sweep = setTimeout(() => dropPeer(s, p), s.seconds * 1000);
+    }
     else if (state === 'disconnected') p.lost = setTimeout(() => dropPeer(s, p), 5000);
     else if (state === 'failed') {
       if (!s.more && s.peers.size === 1)
@@ -250,7 +265,8 @@ async function invite(s) {
   s.inviting = true;
   const alive = () => current === s;
   try {
-    while (alive() && s.peers.size < MAX_DEVICES) {
+    while (alive() && s.peers.size < (s.plan ? 1 : MAX_DEVICES)) {
+      if (s.plan) use(s, s.plan[s.step]);
       const p = s.pending = newPeer(s);
       const offer = await seal(s.key, 'offer', await description(p.pc, alive));
       if (!alive()) return;
@@ -290,7 +306,7 @@ async function invite(s) {
       statusText('Connecting…');
       watch(s, p);
       await apply(s, p);
-      if (!s.more) return;
+      if (!s.more || s.plan) return;
     }
   } catch (e) {
     if (alive()) endCast(e.message || 'Connection failed');
@@ -341,13 +357,27 @@ async function measure(s, p) {
   if (p.rows.length % 30 === 0) saveReport(s, p);
 }
 
-async function send(s) {
-  const profile = el('profile').value;
+function use(s, {profile, codec, optimise, adaptive}) {
   const [height, fps] = profile.split(':').map(Number);
-  Object.assign(s, {profile, height, fps, maxBitrate: Q.profiles[profile], codec: el('codec').value,
-    optimise: el('optimise').value, adaptive: el('adaptive').value, more: el('more').checked,
-    started: new Date(), content: 'mixed', classifier: new MiraContent.Classifier(),
+  Object.assign(s, {profile, height, fps, maxBitrate: Q.profiles[profile], codec, optimise, adaptive,
+    started: new Date()});
+}
+
+async function send(s) {
+  Object.assign(s, {more: el('more').checked, content: 'mixed', classifier: new MiraContent.Classifier(),
     peers: new Set(), nextDevice: 1});
+  use(s, {profile: el('profile').value, codec: el('codec').value, optimise: el('optimise').value,
+    adaptive: el('adaptive').value});
+  if (el('sweep').value) {
+    const able = RTCRtpSender.getCapabilities('video').codecs.map(c => c.mimeType.split('/')[1]);
+    s.plan = Q.sweep(el('sweep').value, ['H264', 'VP8', 'VP9', 'AV1'].filter(c => able.includes(c)));
+    s.step = 0;
+    s.seconds = Math.min(300, Math.max(5, Number(el('seconds').value) || 25));
+    s.more = true;
+  }
+  const {plan} = s;
+  const height = plan ? 1080 : s.height;
+  const fps = plan ? 60 : s.fps;
   const audio = el('audio').checked;
   el('options').hidden = true;
   statusText('Choose what to share…');
@@ -391,6 +421,7 @@ function want() {
 function retry(s, message) {
   if (current !== s || s.retrying) return;
   if (s.bye || !s.connected || s.attempts >= 10) return endCast(message);
+  saveSetting(s);
   s.retrying = true;
   s.attempts++;
   s.previous = null;
@@ -403,6 +434,30 @@ function retry(s, message) {
     try { await receive(s); }
     catch { retry(s, message); }
   }, 2000);
+}
+
+// A sender running a sweep names its current setting. The computer watching it with
+// --view saves one report for each. Every value comes from the other device.
+function noteSetting(s, m) {
+  const numbers = [m.height, m.fps, m.mbps].every(n => Number.isFinite(n) && n > 0 && n < 10000);
+  if (!numbers || !['H264', 'VP8'].includes(m.codec) || s.setting?.label === m.label) return;
+  saveSetting(s);
+  s.setting = {label: m.label, height: m.height, fps: m.fps, mbps: m.mbps, codec: m.codec, started: new Date()};
+  s.rows = [];
+}
+
+function saveSetting(s) {
+  const set = s.setting;
+  s.setting = null;
+  if (!set || !online || location.hostname !== '127.0.0.1' || s.rows.length < 3) return;
+  const rows = s.rows.map(row => ({...row, device: 1, profile: set.height + ':' + set.fps,
+    codecRequested: set.codec, adaptive: 'off', optimise: 'sweep', targetFps: set.fps,
+    targetHeight: set.height, targetMbps: set.mbps, rxWidth: row.width, rxHeight: row.height, rxFps: row.fps}));
+  const name = Q.reportName(set.started, set.height + ':' + set.fps, set.codec, 'viewer',
+    String(set.mbps).replace('.', '-') + 'mbps', 1);
+  control('report/' + name, Q.csv(rows))
+    .then(path => { el('saved').textContent = 'Report saved to ' + path; })
+    .catch(() => { el('saved').textContent = 'Could not save the report.'; });
 }
 
 async function receive(s) {
@@ -429,7 +484,10 @@ async function receive(s) {
   };
   pc.ondatachannel = ({channel}) => {
     s.channel = channel;
-    listen(channel, message => { if (message.t === 'bye') { s.bye = true; endCast('The sender stopped sharing.'); } });
+    listen(channel, message => {
+      if (message.t === 'bye') { s.bye = true; endCast('The sender stopped sharing.'); }
+      if (message.t === 'setting') noteSetting(s, message);
+    });
     channel.onopen = () => { if (mine()) { el('share').hidden = false; post(channel, want()); } };
     channel.onclose = () => { if (mine()) retry(s, 'Disconnected'); };
   };

@@ -163,6 +163,12 @@ fn serve(
                     None => ("404 Not Found", "text/plain", String::new()),
                 }
             }
+            (true, "POST", file) if viewing.is_some() && api && report => {
+                match save_report(file.trim_start_matches("/report/"), body) {
+                    Some(saved) => ("200 OK", "text/plain", saved),
+                    None => ("404 Not Found", "text/plain", String::new()),
+                }
+            }
             _ if viewing.is_some()
                 && !(*method == "GET" && SCRIPTS.iter().any(|(n, _)| n == path)) =>
             {

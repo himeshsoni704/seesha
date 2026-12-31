@@ -130,6 +130,48 @@ sudo ufw allow from 192.168.1.0/24 to any port 8787 proto tcp
 sudo ufw allow from 192.168.1.0/24 to any port 8787 proto udp
 ```
 
+## B1b. Test all settings automatically
+
+Install the app first (B1). Keep the viewer's **Optimise for** and **Largest picture** at their defaults, and keep something moving on the sending screen.
+
+### Linux to Android
+
+```sh
+cargo build --release --locked
+./target/release/mira-desktop --no-pin
+```
+
+On the desktop page set **Test all settings** to **Each setting once**, leave **25** seconds, click **Choose screen** and pick your whole screen.
+Then connect from the phone. It reconnects by itself for each setting. 14 settings take about 7 minutes (fewer if your browser lacks a codec).
+
+**Every combination** is 300 runs with all four codecs, about 2.5 hours.
+
+The native sender can do the same (7 settings, or 36 with `all`):
+
+```sh
+python3 apps/linux-sender/sender.py http://127.0.0.1:PORT/ --sweep each --seconds 25
+```
+
+### Android to Linux
+
+On the phone: **Share this phone's screen**, tick **No pairing code**, choose **Test each setting once**, then **Share screen**.
+On the laptop, with the address the phone shows:
+
+```sh
+./target/release/mira-desktop --view 192.168.1.30
+```
+
+Open the `/watch` address and click **Connect**. 7 settings take about 4 minutes, all 36 about 18.
+The laptop saves the reports. A second phone as viewer also works, but saves none.
+
+### Compare
+
+```sh
+python3 tools/analyze.py reports      # details, then one table line per setting
+```
+
+25 seconds is enough to find settings that fail or struggle. For a fair comparison of the best few, run them again for 2 minutes (B3).
+
 ## B2. Cast from the desktop browser
 
 ```sh

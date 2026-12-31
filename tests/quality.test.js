@@ -55,3 +55,13 @@ test('CSV quotes commas', () => {
   const line = q.csv([{seconds: 1, implementation: 'a, "b"'}]).split('\n')[1];
   assert.ok(line.includes('"a, ""b"""'));
 });
+
+test('a settings sweep changes one thing at a time or tries every combination', () => {
+  const each = q.sweep('each', ['H264', 'VP8']);
+  assert.equal(each.length, 1 + 4 + 1 + 4 + 2); // two codecs here
+  for (const plan of each.slice(1))
+    assert.equal(Object.keys(plan).filter(key => plan[key] !== each[0][key]).length, 1);
+  const all = q.sweep('all', ['H264', 'VP8']);
+  assert.equal(all.length, 5 * 2 * 5 * 3);
+  assert.equal(new Set(all.map(p => JSON.stringify(p))).size, all.length);
+});

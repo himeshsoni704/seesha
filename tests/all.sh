@@ -71,6 +71,8 @@ run "Cast with pairing code" python tests/cast.py "$ip"
 run "Cast without code, two viewers" python tests/cast.py "$ip" --no-pin
 run "Internet gateway" python tests/cast.py --gateway
 
+run "Test-all-settings mode" env CHROME="$chrome" python tests/sweep.py "$ip"
+
 if has turnserver; then
   run "TURN relay" tests/relay.sh "$ip"
 else

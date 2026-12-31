@@ -197,7 +197,25 @@
     get step() { return ladder[this.level]; }
   }
 
-  const api = {sample, describe, receiverColumns, delayMs, csv, columns, reportName, profiles, preset,
+  // Settings for "test all settings". "each" varies one thing at a time from a baseline;
+  // "all" is every combination.
+  function sweep(kind, codecs) {
+    const choices = {
+      profile: ['720:30', '540:30', '1080:30', '720:60', '1080:60'],
+      codec: codecs,
+      optimise: ['balanced', 'auto', 'readable', 'smooth', 'latency'],
+      adaptive: ['off', 'rules', 'predict']
+    };
+    const base = Object.fromEntries(Object.entries(choices).map(([k, v]) => [k, v[0]]));
+    if (kind === 'each') {
+      return [base, ...Object.entries(choices)
+        .flatMap(([key, values]) => values.slice(1).map(value => ({...base, [key]: value})))];
+    }
+    return Object.entries(choices).reduce(
+      (plans, [key, values]) => plans.flatMap(plan => values.map(value => ({...plan, [key]: value}))), [{}]);
+  }
+
+  const api = {sweep, sample, describe, receiverColumns, delayMs, csv, columns, reportName, profiles, preset,
     jitterTarget, startBitrate, ladder, Controller};
   if (typeof module !== 'undefined') module.exports = api;
   else root.MiraQuality = api;

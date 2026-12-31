@@ -4,6 +4,7 @@ import java.util.concurrent.TimeUnit;
 import org.mira.cast.Pairing;
 import org.mira.cast.PhoneHost;
 import org.mira.cast.Signaling;
+import org.mira.cast.Sweep;
 
 /** The phone's host, driven by the same bridge code that an Android viewer uses. */
 class Phone {
@@ -17,6 +18,13 @@ class Phone {
     }
 
     public static void main(String[] args) throws Exception {
+        assert Sweep.INSTANCE.each().size() == 7;
+        assert Sweep.INSTANCE.all().size() == 36;
+        var sdp = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96 97 98\r\na=rtpmap:96 VP8/90000\r\n"
+                + "a=rtpmap:97 rtx/90000\r\na=rtpmap:98 H264/90000\r\n";
+        assert Sweep.INSTANCE.preferCodec(sdp, "H264").contains("SAVPF 98 96 97\r\n");
+        assert Sweep.INSTANCE.preferCodec(sdp, "VP8").equals(sdp);
+        assert Sweep.INSTANCE.preferCodec(sdp, "AV1").equals(sdp);
         var ip = args[0];
         var key = Pairing.INSTANCE.key("00112233445566778899aabbccddeeff");
         var sealed = Pairing.INSTANCE.seal(key, "offer", "v=0 offer");

@@ -34,7 +34,7 @@ def analyse(rows):
         "loss % (95%)": high(numbers(rows, "lossPct")), "encode ms": middle(numbers(rows, "encodeMs")),
         "decode ms": middle(numbers(rows, "decodeMs")), "buffer ms": middle(numbers(rows, "bufferMs")),
     }
-    if len(rows) < 30:
+    if len(rows) < 15:
         problems.append("Very short run. Record at least two minutes.")
     content = [r.get("content") for r in rows]
     if content.count("static") > len(content) / 2:
@@ -74,6 +74,7 @@ def main(paths):
     files = [f for p in map(pathlib.Path, paths) for f in (sorted(p.glob("*.csv")) if p.is_dir() else [p])]
     if not files:
         sys.exit("No reports found. Cast for a while, press Stop, then run this again.")
+    table = []
     for path in files:
         with open(path, newline="") as f:
             rows = list(csv.DictReader(f))
@@ -84,6 +85,14 @@ def main(paths):
         print("  " + " · ".join(f"{k} {v:g}" for k, v in summary.items() if v is not None))
         for problem in problems or ["No obvious problem."]:
             print("  - " + problem)
+        setting = path.stem.split("_", 2)[-1]
+        table.append((setting, *(summary[k] for k in ("fps", "lowest height", "Mbps", "RTT ms (95%)")),
+                      len(problems)))
+    if len(table) > 1:
+        print(f"\n{'setting':44} {'fps':>5} {'height':>6} {'Mbps':>6} {'RTT95':>6} {'issues':>6}")
+        for setting, *values in table:
+            print(f"{setting:44} " + " ".join(
+                f"{'-' if v is None else format(v, 'g'):>{w}}" for v, w in zip(values, (5, 6, 6, 6, 6))))
 
 
 if __name__ == "__main__":

@@ -54,6 +54,12 @@ body.live #share label{margin:6px 0 0}body.live #share input{margin:4px 0;paddin
 <option value="predict">Rules + transformer prediction (experimental)</option>
 <option value="off">Off — for comparisons</option>
 </select></label>
+<label>Test all settings<select id="sweep">
+<option value="">Off</option>
+<option value="each">Each setting once (about 7 minutes)</option>
+<option value="all">Every combination (several hours)</option>
+</select></label>
+<label>Seconds per setting<input id="seconds" type="number" min="5" max="300" value="25"></label>
 <label><input type="checkbox" id="audio">Share audio when available</label><br>
 <label><input type="checkbox" id="more">Keep accepting devices and reconnects (up to 4)</label>
 </div>

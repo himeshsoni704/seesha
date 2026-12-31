@@ -12,6 +12,7 @@ One viewer at a time, video only, fixed bitrate (no congestion control yet).
 import argparse
 import base64
 import datetime
+import itertools
 import json
 import os
 import secrets
@@ -129,10 +130,21 @@ def encoder(codec, choice, kbps, fps):
             "application/x-rtp,media=video,encoding-name=H264,payload=96")
 
 
+def sweep(kind):
+    """Settings to test: one change at a time from a baseline, or every combination."""
+    choices = {"height": [720, 540, 1080], "fps": [30, 60], "bitrate": [3000, 1500, 6000],
+               "codec": ["h264", "vp8"]}
+    if kind == "all":
+        return [dict(zip(choices, values)) for values in itertools.product(*choices.values())]
+    base = {key: values[0] for key, values in choices.items()}
+    return [base] + [{**base, key: value} for key, values in choices.items() for value in values[1:]]
+
+
 class Sender:
     def __init__(self, args, control):
         self.args, self.control = args, control
         self.rows, self.failed = [], False
+        self.plan, self.step = sweep(args.sweep) if args.sweep else None, 0
         self.open = control("mode") == "open"
         code = OPEN_CODE if self.open else secrets.token_hex(16)
         self.key = bytes.fromhex(code)
@@ -215,19 +227,43 @@ class Sender:
             print("Connected", flush=True)
             # webrtcbin can be slow to notice a vanished browser, but the viewer sends
             # statistics every second, so silence also means it has gone.
-            self.heard = time.monotonic()
-            self.wait(lambda: state() in (states.FAILED, states.CLOSED, states.DISCONNECTED)
+            self.heard = started = time.monotonic()
+            over = lambda: self.plan and time.monotonic() - started > self.args.seconds
+            if self.plan:
+                a = self.args
+                label = f"{a.height}p{a.fps}-{a.codec}-{a.bitrate}kbps"
+                told = []
+
+                def tell():
+                    if not told and channel.get_property("ready-state") == GstWebRTC.WebRTCDataChannelState.OPEN:
+                        channel.emit("send-string", json.dumps({
+                            "t": "setting", "label": label, "height": a.height, "fps": a.fps,
+                            "mbps": a.bitrate / 1000, "codec": a.codec.upper()}))
+                        told.append(True)
+            else:
+                tell = lambda: None
+            self.wait(lambda: tell() or over() or state() in (states.FAILED, states.CLOSED, states.DISCONNECTED)
                       or channel.get_property("ready-state") == GstWebRTC.WebRTCDataChannelState.CLOSED
                       or time.monotonic() - self.heard > 8
                       or self.pipeline_error(pipe), float("inf"), "")
+            if self.plan and self.step + 1 == len(self.plan):
+                self.goodbye(channel)
+            return True
         except KeyboardInterrupt:
-            if "channel" in locals() and channel.get_property("ready-state") == GstWebRTC.WebRTCDataChannelState.OPEN:
-                channel.emit("send-string", json.dumps({"t": "bye"}))
-                time.sleep(0.3)
+            if "channel" in locals():
+                self.goodbye(channel)
             raise
         finally:
             pipe.set_state(Gst.State.NULL)
             self.save()
+
+    def goodbye(self, channel):
+        if channel.get_property("ready-state") == GstWebRTC.WebRTCDataChannelState.OPEN:
+            channel.emit("send-string", json.dumps({"t": "bye"}))
+            end = time.monotonic() + 0.4
+            while time.monotonic() < end:
+                GLib.MainContext.default().iteration(False)
+                time.sleep(0.02)
 
     def pipeline_error(self, pipe):
         message = pipe.get_bus().pop_filtered(Gst.MessageType.ERROR)
@@ -274,7 +310,7 @@ class Sender:
             full = {"seconds": second, **fixed, **row}
             lines.append(",".join(str(full.get(c, "")) for c in columns))
         stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        name = f"{stamp}_{a.height}p{a.fps}_{a.codec}_gstreamer_off_device1.csv"
+        name = f"{stamp}_{a.height}p{a.fps}_{a.codec}_gstreamer_{a.bitrate}kbps_device1.csv"
         try:
             print("Report saved to", self.control("report/" + name, "\n".join(lines) + "\n"), flush=True)
         except OSError:
@@ -283,9 +319,16 @@ class Sender:
     def run(self):
         self.input = source(self.args.source)
         while not self.failed:
+            if self.plan:
+                if self.step >= len(self.plan):
+                    print("All", len(self.plan), "settings tested", flush=True)
+                    break
+                vars(self.args).update(self.plan[self.step])
+                print(f"Test {self.step + 1} of {len(self.plan)}: {self.plan[self.step]}", flush=True)
             try:
-                self.session()
-                print("Viewer left", flush=True)
+                if self.session():
+                    self.step += 1
+                print("Viewer left" if not self.plan else "Setting finished", flush=True)
             except TimeoutError as error:
                 print(error, flush=True)
             if self.args.once:
@@ -304,6 +347,8 @@ def main():
     parser.add_argument("--height", type=int, choices=[540, 720, 1080], default=720)
     parser.add_argument("--fps", type=int, choices=[30, 60], default=30)
     parser.add_argument("--bitrate", type=int, default=3000, help="kbps")
+    parser.add_argument("--sweep", choices=["each", "all"], help="test settings one after another")
+    parser.add_argument("--seconds", type=int, default=25, help="time per setting with --sweep")
     parser.add_argument("--once", action="store_true", help="exit after one viewer")
     args = parser.parse_args()
     Gst.init(None)
